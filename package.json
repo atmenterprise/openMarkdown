@@ -1,13 +1,37 @@
 {
   "name": "open-markdown",
+  "version": "1.0.0",
   "private": true,
-  "version": "0.0.0",
+  "description": "A private, browser-only Markdown editor and viewer with live preview, sharing and multi-format export.",
+  "keywords": [
+    "markdown",
+    "editor",
+    "viewer",
+    "react",
+    "vite",
+    "pwa"
+  ],
+  "homepage": "https://atmenterprise.github.io/openMarkdown/",
+  "bugs": {
+    "url": "https://github.com/atmenterprise/openMarkdown/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atmenterprise/openMarkdown.git"
+  },
+  "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "docx": "^9.15.4",

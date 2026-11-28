@@ -20,7 +20,7 @@
   - **Light Presets**: A clean, accessible light mode.
   - **Warm Sepia**: Optimized for long reading sessions and reduced eye strain.
 - **Dynamic Text Scale**: Adjust font size dynamically from `11px` to `24px` for optimal viewing and coding readability across both editor and preview sections.
-- **Session Persistence**: Safe and secure browser session state management. Your active layout, theme, font size, active tab, and tab contents are cached in the browser's session storage. You won't lose your work on accidental page refreshes.
+- **Session Persistence**: Safe and secure browser session state management. Your active layout, theme, font size, active tab, and tab contents are saved in the browser's local storage. You won't lose your work on accidental page refreshes.
 - **Privacy First**: Completely client-side execution. Your drafts and files are processed locally in your browser and never sent to external servers or databases.
 
 ---
@@ -40,14 +40,9 @@ Install OpenMarkdown from the address bar or browser menu in a desktop browser t
 
 ---
 
-## 🏗️ Architecture & OpenSpec Design
+## 🏗️ Architecture
 
-This application was architected and built using the **OpenSpec** methodology. 
-
-By employing OpenSpec guidelines, features and system updates—such as layout optimizations, theme configurations, file drop mechanics, session states, and build processes—were designed, specified, and systematically updated using delta specs. This approach ensures:
-- Rigorous design considerations before writing any code.
-- Clean separation of concerns and clear functional boundaries.
-- Incremental, verifiable feature updates and stable transitions.
+openMarkdown is a static, client-only single-page app. Documents never leave the browser: they are kept in `localStorage`, shared through compressed URL fragments, and exported in the browser. See [AGENTS.md](AGENTS.md) for the module layout, design rules and conventions contributors (human or AI) are expected to follow.
 
 ---
 
@@ -55,7 +50,7 @@ By employing OpenSpec guidelines, features and system updates—such as layout o
 
 ### Prerequisites
 
-Make sure you have [Node.js](https://nodejs.org/) installed (v18+ recommended).
+Make sure you have [Node.js](https://nodejs.org/) installed (v20.19 or newer; `.nvmrc` pins v22).
 
 ### Installation
 
@@ -78,34 +73,45 @@ To start the local development server:
    ```
 Open your browser and navigate to `http://localhost:5173`.
 
+### Quality checks
+
+```bash
+npm run check   # typecheck + lint + unit tests
+```
+
 ### Production Build
 
-To compile the application code and optimize it for production deployment:
-   ```bash
-   npm run build
-   ```
-The output assets will be built into the `dist/` directory, ready to be served from any static hosting service.
+```bash
+npm run build
+```
+The output is written to `dist/`, ready to be served from any static host. Pushes to `main` deploy it to GitHub Pages.
 
 ---
 
 ## 📂 Project Structure
 
 ```text
-├── .agent/              # Agent workflow configurations
-├── openspec/            # System designs and project specifications
-├── public/              # Static assets (Favicons, logos)
+├── public/                  # Static assets served as-is (icons, manifest, guide images)
 ├── src/
-│   ├── App.tsx          # Main Application component & layout logic
-│   ├── index.css        # Premium style sheet and theme variables
-│   ├── main.tsx         # Application entry point
-│   └── types.ts         # Global TypeScript interfaces
-├── index.html           # Main HTML entry point
-├── package.json         # Node.js dependencies and scripts
-└── tsconfig.json        # TypeScript configuration settings
+│   ├── main.tsx             # Entry point: mounts <App/> and global styles
+│   ├── App.tsx              # Hash router: workspace, shared document, desktop guide
+│   ├── components/          # Reusable UI pieces (header, dialogs, editor, icons)
+│   ├── views/               # Top-level screens selected by the router
+│   ├── lib/                 # Framework-free logic (storage, share links, editing, export)
+│   │   └── export/          # Markdown → md / txt / html / pdf / docx
+│   ├── content/             # Static copy such as the welcome document
+│   ├── styles/              # Global stylesheet and shared preview styles
+│   └── types/               # Shared types and ambient module declarations
+├── tests/                   # node:test unit tests
+├── AGENTS.md                # Conventions for contributors and coding agents
+├── index.html               # HTML entry point
+└── package.json
 ```
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](file:///Users/rishushrivastava/Document/GitHub/openMarkdown/LICENSE) file for details.
+Copyright 2026 Apps That Matter. Licensed under the [Apache License, Version 2.0](LICENSE); see also [NOTICE](NOTICE).
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
