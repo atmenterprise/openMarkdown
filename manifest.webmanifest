@@ -2,7 +2,7 @@
   "id": "./",
   "name": "OpenMarkdown",
   "short_name": "OpenMarkdown",
-  "description": "Open, preview, and edit Markdown files in your browser.",
+  "description": "Open, preview, and edit Markdown for your words, data, and AI agents, right in your browser.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
