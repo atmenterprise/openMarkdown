@@ -1,0 +1,81 @@
+name: Release openmarkdown-mcp
+
+# Publishes @appsthatmatter/openmarkdown-mcp to npm when a tag like `openmarkdown-mcp-v0.1.0` is
+# pushed. The tag must match the version in packages/openmarkdown-mcp/package.json.
+#
+# Authentication: npm trusted publishing (OIDC) once it is configured for the package on
+# npmjs.com, otherwise the NPM_TOKEN repository secret. npm only allows trusted publishing for a
+# package that already exists, so the very first release needs NPM_TOKEN.
+on:
+  push:
+    tags:
+      - 'openmarkdown-mcp-v*'
+
+concurrency:
+  group: release-openmarkdown-mcp
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/mcp-ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # npm provenance and trusted publishing
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or newer; Node 22 ships with npm 10.
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Check tag matches package version
+        id: version
+        run: |
+          version="$(node -p "require('./packages/openmarkdown-mcp/package.json').version")"
+          tag="${GITHUB_REF_NAME#openmarkdown-mcp-v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          if npm view "@appsthatmatter/openmarkdown-mcp@$version" version > /dev/null 2>&1; then
+            echo "::error::@appsthatmatter/openmarkdown-mcp@$version is already on npm. Bump the version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "dist_tag=next" >> "$GITHUB_OUTPUT"; else echo "dist_tag=latest" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Publish to npm
+        run: npm publish -w @appsthatmatter/openmarkdown-mcp --provenance --access public --tag "${{ steps.version.outputs.dist_tag }}"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create GitHub release
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "openmarkdown-mcp v${{ steps.version.outputs.version }}" \
+            --notes "Published to npm: https://www.npmjs.com/package/@appsthatmatter/openmarkdown-mcp/v/${{ steps.version.outputs.version }}
+
+          Add it to Claude Code:
+
+          \`\`\`bash
+          claude mcp add --transport stdio openmarkdown -- npx -y @appsthatmatter/openmarkdown-mcp
+          \`\`\`" \
+            $([[ "${{ steps.version.outputs.dist_tag }}" == next ]] && echo --prerelease)
+        env:
+          GH_TOKEN: ${{ github.token }}

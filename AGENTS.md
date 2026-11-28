@@ -140,8 +140,22 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 and on pull requests, and publishes `dist/` to the `gh-pages` branch on pushes to `main`.
 Never commit `dist/`.
 
-The MCP package is published to npm by hand: `npm publish -w @appsthatmatter/openmarkdown-mcp`
-(`prepack` builds it). Bump its `version` for every release; `npx -y` users get the newest one.
+`.github/workflows/mcp-ci.yml` tests the MCP package on Node 20.19/22/24 (Linux and macOS) and
+installs the packed tarball to check the `openmarkdown-mcp` bin works, whenever the package changes.
+
+`.github/workflows/release-mcp.yml` publishes the MCP package to npm (with provenance) when a
+`openmarkdown-mcp-v<version>` tag is pushed, then creates a GitHub release. To release:
+
+```bash
+npm version patch -w @appsthatmatter/openmarkdown-mcp --no-git-tag-version   # or minor / major
+git commit -am "openmarkdown-mcp 0.1.1"
+git tag openmarkdown-mcp-v0.1.1 && git push origin main openmarkdown-mcp-v0.1.1
+```
+
+The tag must equal the package `version`, and a version can only be published once. Versions
+with a pre-release suffix (`0.2.0-beta.1`) go to the `next` dist-tag; `npx -y` users get `latest`.
+The workflow authenticates with npm trusted publishing (configured on npmjs.com for this repo,
+workflow `release-mcp.yml`, environment `npm`) or, failing that, the `NPM_TOKEN` secret.
 
 ## Licensing
 
