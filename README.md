@@ -22,6 +22,7 @@
 - **Dynamic Text Scale**: Adjust font size dynamically from `11px` to `24px` for optimal viewing and coding readability across both editor and preview sections.
 - **Session Persistence**: Safe and secure browser session state management. Your active layout, theme, font size, active tab, and tab contents are saved in the browser's local storage. You won't lose your work on accidental page refreshes.
 - **Live File Sync**: In Chrome and Edge, files you open from your computer stay linked. Changes made on disk, for example by an AI coding agent or a terminal command, appear within half a second without losing your cursor, scroll position or undo history. If you have unsaved edits, you choose whether to reload or keep them. Save writes back to the file (⌘S / Ctrl+S).
+- **Coding-agent bridge (MCP)**: Claude Code, Codex CLI, Cursor and other MCP clients can read the document you have open and your selection, rewrite the selection as an undoable edit, scroll to a heading, and open new tabs. This goes through the local [`@appsthatmatter/openmarkdown-mcp`](packages/openmarkdown-mcp) server, which you turn on under **Agent bridge** in the footer.
 - **Privacy First**: Completely client-side execution. Your drafts and files are processed locally in your browser and never sent to external servers or databases.
 
 ---
@@ -97,12 +98,15 @@ The output is written to `dist/`, ready to be served from any static host. Pushe
 │   ├── main.tsx             # Entry point: mounts <App/> and global styles
 │   ├── App.tsx              # Hash router: workspace, shared document, desktop guide
 │   ├── components/          # Reusable UI pieces (header, dialogs, editor, icons)
+│   ├── hooks/               # React hooks wrapping lib/ services (agent bridge)
 │   ├── views/               # Top-level screens selected by the router
 │   ├── lib/                 # Framework-free logic (storage, share links, editing, export)
 │   │   └── export/          # Markdown → md / txt / html / pdf / docx
 │   ├── content/             # Static copy such as the welcome document
 │   ├── styles/              # Global stylesheet and shared preview styles
 │   └── types/               # Shared types and ambient module declarations
+├── packages/
+│   └── openmarkdown-mcp/    # MCP server + local WebSocket bridge for coding agents (npm workspace)
 ├── tests/                   # node:test unit tests
 ├── AGENTS.md                # Conventions for contributors and coding agents
 ├── index.html               # HTML entry point

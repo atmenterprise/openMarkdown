@@ -6,12 +6,19 @@ import type { Edit, LineFormat, Selection } from '../lib/markdownEditing';
 
 export type MarkdownEditorHandle = {
   /**
-   * Replace the text with `next` (e.g. a newer copy from disk) as one minimal edit, keeping the
-   * caret, selection, scroll position and undo history. `onChange` receives the new text, as it
-   * must for a controlled textarea, so the caller should reset any dirty flag afterwards. Returns
-   * false when the textarea could not be edited in place; the caller then updates `value` as usual.
+   * Replace the text with `next` (a newer copy from disk, or an agent's rewrite) as one minimal,
+   * undoable edit, keeping the caret, selection and scroll position. With `highlight`, select and
+   * reveal the changed text instead. `onChange` receives the new text, as it must for a controlled
+   * textarea. Returns false when the textarea could not be edited in place (e.g. it is hidden in
+   * the Preview layout); the caller then updates `value` as usual.
    */
-  replaceFromOutside: (next: string) => boolean;
+  replaceFromOutside: (next: string, options?: { highlight?: boolean }) => boolean;
+  /** Replace `start…end` with `text` as one undoable edit. Same contract as `replaceFromOutside`. */
+  replaceRange: (start: number, end: number, text: string, options?: { highlight?: boolean }) => boolean;
+  /** The textarea's selection, which the browser keeps while focus is elsewhere. */
+  getSelection: () => Selection | null;
+  /** Put the caret at `offset` and smoothly scroll it to the top of the editor. False when hidden. */
+  revealOffset: (offset: number) => boolean;
 };
 
 type Props = {
@@ -35,6 +42,25 @@ const lineOptions = [
   { name: 'Quote', label: '❝ Quote', format: 'quote' },
 ] satisfies { name: string; label: string; format: LineFormat }[];
 
+/** Scroll a (wrapping) textarea so `offset` sits near the top, measured with an off-screen copy of its text. */
+function scrollToOffset(field: HTMLTextAreaElement, offset: number) {
+  const style = getComputedStyle(field);
+  const mirror = document.createElement('div');
+  for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize',
+    'paddingTop', 'paddingRight', 'paddingLeft', 'wordBreak', 'overflowWrap'] as const) {
+    mirror.style[property] = style[property];
+  }
+  Object.assign(mirror.style, { position: 'absolute', top: '0', left: '-9999px', visibility: 'hidden', whiteSpace: 'pre-wrap',
+    boxSizing: 'border-box', width: `${field.clientWidth}px` });
+  const marker = document.createElement('span');
+  marker.textContent = '\u200b';
+  mirror.append(field.value.slice(0, offset), marker);
+  document.body.append(mirror);
+  const top = marker.offsetTop - parseFloat(style.paddingTop);
+  mirror.remove();
+  field.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
 export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<Selection | null>(null);
@@ -57,33 +83,65 @@ export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props
     }
   }, [value]);
 
-  useImperativeHandle(ref, () => ({
-    replaceFromOutside(next) {
-      const field = textarea.current;
-      // A hidden textarea (Preview layout) cannot take focus, so editing it in place would fail.
-      if (!field || !field.getClientRects().length) return false;
-      const edit = diffText(field.value, next);
-      if (!edit) return true;
-      const previousFocus = document.activeElement;
-      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field;
-      replacing.current = true;
-      try {
-        field.focus({ preventScroll: true });
-        field.setSelectionRange(edit.start, edit.end);
-        // Going through the editing command keeps the change on the browser's undo stack.
-        const inserted = edit.text ? document.execCommand('insertText', false, edit.text) : document.execCommand('delete');
-        if (!inserted || field.value !== next) return false;
+  /** Apply `edit` through the browser's editing command so it lands on the undo stack. */
+  function editInPlace(edit: Edit, highlight: boolean) {
+    const field = textarea.current;
+    // A hidden textarea (Preview layout) cannot take focus, so editing it in place would fail.
+    if (!field || !field.getClientRects().length) return false;
+    const next = field.value.slice(0, edit.start) + edit.text + field.value.slice(edit.end);
+    if (next === field.value) return true;
+    const previousFocus = document.activeElement;
+    const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field;
+    let applied = false;
+    replacing.current = true;
+    try {
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(edit.start, edit.end);
+      const inserted = edit.text ? document.execCommand('insertText', false, edit.text) : document.execCommand('delete');
+      if (!inserted || field.value !== next) return false;
+      applied = true;
+      if (highlight) {
+        field.setSelectionRange(edit.start, edit.start + edit.text.length);
+        field.scrollTop = scrollTop;
+        scrollToOffset(field, edit.start);
+        field.classList.remove('agent-flash');
+        void field.offsetWidth; // restart the animation
+        field.classList.add('agent-flash');
+      } else {
         field.setSelectionRange(mapOffset(selectionStart, edit), mapOffset(selectionEnd, edit), selectionDirection ?? undefined);
         field.scrollTop = scrollTop;
         field.scrollLeft = scrollLeft;
-        return true;
-      } finally {
-        replacing.current = false;
-        if (previousFocus !== field) {
-          if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
-          else field.blur();
-        }
       }
+      return true;
+    } finally {
+      replacing.current = false;
+      // A highlighted change keeps focus so its selection stays visible.
+      if (previousFocus !== field && !(highlight && applied)) {
+        if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
+        else field.blur();
+      }
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    replaceFromOutside(next, options) {
+      if (!textarea.current) return false;
+      const edit = diffText(textarea.current.value, next);
+      return edit === null || editInPlace(edit, options?.highlight === true);
+    },
+    replaceRange(start, end, text, options) {
+      return editInPlace(replaceRange(start, end, text), options?.highlight === true);
+    },
+    getSelection() {
+      const field = textarea.current;
+      return field ? { start: field.selectionStart, end: field.selectionEnd } : null;
+    },
+    revealOffset(offset) {
+      const field = textarea.current;
+      if (!field || !field.getClientRects().length) return false;
+      field.setSelectionRange(offset, offset);
+      scrollToOffset(field, offset);
+      return true;
     },
   }), []);
 
