@@ -154,9 +154,10 @@ provenance), tagged and given a GitHub release. To release, either:
   --no-git-tag-version`) and merge it.
 
 A version can only be published once. Pre-release versions (`0.2.0-beta.1`) go to the `next`
-dist-tag; `npx -y` users get `latest`. The workflow authenticates with npm trusted publishing
-(configured on npmjs.com for this repo, workflow `release-mcp.yml`, environment `npm`) or,
-failing that, the `NPM_TOKEN` secret.
+dist-tag; `npx -y` users get `latest`. The workflow authenticates only with npm trusted publishing
+(OIDC; configured on npmjs.com for this repo, workflow `release-mcp.yml`, environment `npm`), so
+no npm token or one-time password is involved. A version already on npm but not yet tagged (for
+example one published by hand) just gets its tag and GitHub release.
 
 ## Licensing
 

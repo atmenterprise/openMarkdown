@@ -8,9 +8,13 @@ name: Release openmarkdown-mcp
 # - Run workflow (Actions tab): pick patch / minor / major / prerelease. The workflow bumps the
 #   version, commits it to main, then releases it as above. Pick "none" to retry the current one.
 #
-# Authentication: npm trusted publishing (OIDC) once it is configured for the package on
-# npmjs.com, otherwise the NPM_TOKEN repository secret. npm only allows trusted publishing for a
-# package that already exists, so the very first release needs NPM_TOKEN.
+# Each step is skipped when already done, so a rerun after a failure picks up where it left off,
+# and a version published by hand (`npm publish`) still gets its tag and GitHub release.
+#
+# Authentication: npm trusted publishing (OIDC), configured on npmjs.com for this repository,
+# workflow `release-mcp.yml` and environment `npm`. No token or one-time password is needed. npm
+# only offers trusted publishing for a package that exists, so the first version was published by
+# hand.
 on:
   push:
     branches:
@@ -42,6 +46,7 @@ jobs:
       contents: read
     outputs:
       release: ${{ steps.plan.outputs.release }}
+      publish: ${{ steps.plan.outputs.publish }}
       version: ${{ steps.plan.outputs.version }}
       dist_tag: ${{ steps.plan.outputs.dist_tag }}
     steps:
@@ -75,19 +80,28 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$version" == *-* ]]; then echo "dist_tag=next" >> "$GITHUB_OUTPUT"; else echo "dist_tag=latest" >> "$GITHUB_OUTPUT"; fi
 
-          released=""
-          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then released="tag $tag already exists"; fi
-          if npm view "$PACKAGE@$version" version > /dev/null 2>&1; then released="$PACKAGE@$version is already on npm"; fi
+          publish=true
+          if npm view "$PACKAGE@$version" version > /dev/null 2>&1; then publish=false; fi
+          tagged=false
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then tagged=true; fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-          if [ -z "$released" ]; then
+          if [ "$publish" = true ] && [ "$tagged" = true ]; then
+            echo "::error::Tag $tag exists but $PACKAGE@$version is not on npm. Delete the tag or bump the version."
+            exit 1
+          elif [ "$publish" = true ] || [ "$tagged" = false ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
-            echo "Releasing $PACKAGE@$version" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$publish" = true ]; then
+              echo "Releasing $PACKAGE@$version" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$PACKAGE@$version is already on npm; creating tag $tag and its GitHub release." >> "$GITHUB_STEP_SUMMARY"
+            fi
           elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "::error::Nothing to release: $released. Pick a version bump."
+            echo "::error::$PACKAGE@$version is already released. Pick a version bump."
             exit 1
           else
             echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "Nothing to release: $released." >> "$GITHUB_STEP_SUMMARY"
+            echo "Nothing to release: $PACKAGE@$version is already released." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   ci:
@@ -141,12 +155,12 @@ jobs:
           git push origin HEAD:main
 
       - name: Install Dependencies
+        if: needs.prepare.outputs.publish == 'true'
         run: npm ci
 
       - name: Publish to npm
+        if: needs.prepare.outputs.publish == 'true'
         run: npm publish -w "$PACKAGE" --provenance --access public --tag "$DIST_TAG"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Tag and create GitHub release
         run: |
