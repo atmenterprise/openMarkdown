@@ -1,16 +1,15 @@
-type FileLaunchQueue = {
-  setConsumer: (consumer: (launch: { files?: FileSystemFileHandle[] }) => void) => void;
-};
+import type { OpenedFile } from './fileSync';
 
-export function listenForFileLaunches(onLaunch: (files: File[], unavailable: number) => Promise<void>) {
-  const queue = (window as Window & { launchQueue?: FileLaunchQueue }).launchQueue;
+/** Receive files the OS opened with the installed PWA ("Open with → OpenMarkdown"), keeping their handles. */
+export function listenForFileLaunches(onLaunch: (files: OpenedFile[], unavailable: number) => Promise<void>) {
   let pending = Promise.resolve();
-  queue?.setConsumer(({ files }) => {
-    if (!files?.length) return;
+  window.launchQueue?.setConsumer(({ files }) => {
+    const handles = (files ?? []).filter((handle): handle is FileSystemFileHandle => handle.kind === 'file');
+    if (!handles.length) return;
     pending = pending.catch(() => {}).then(async () => {
-      const results = await Promise.allSettled(files.map(async handle => handle.getFile()));
+      const results = await Promise.allSettled(handles.map(async handle => ({ file: await handle.getFile(), handle })));
       const readable = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-      await onLaunch(readable, files.length - readable.length);
+      await onLaunch(readable, handles.length - readable.length);
     });
   });
 }

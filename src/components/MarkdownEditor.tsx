@@ -1,9 +1,25 @@
 import { defaultUrlTransform } from 'react-markdown';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { formatLines, insertBlock, replaceRange, wrapSelection } from '../lib/markdownEditing';
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import type { Ref } from 'react';
+import { diffText, formatLines, insertBlock, mapOffset, replaceRange, wrapSelection } from '../lib/markdownEditing';
 import type { Edit, LineFormat, Selection } from '../lib/markdownEditing';
 
-type Props = { value: string; fontSize: number; onChange: (value: string) => void };
+export type MarkdownEditorHandle = {
+  /**
+   * Replace the text with `next` (e.g. a newer copy from disk) as one minimal edit, keeping the
+   * caret, selection, scroll position and undo history. `onChange` receives the new text, as it
+   * must for a controlled textarea, so the caller should reset any dirty flag afterwards. Returns
+   * false when the textarea could not be edited in place; the caller then updates `value` as usual.
+   */
+  replaceFromOutside: (next: string) => boolean;
+};
+
+type Props = {
+  value: string;
+  fontSize: number;
+  onChange: (value: string) => void;
+  ref?: Ref<MarkdownEditorHandle>;
+};
 type LinkKind = 'link' | 'image';
 
 const inlineOptions = [
@@ -19,9 +35,10 @@ const lineOptions = [
   { name: 'Quote', label: '❝ Quote', format: 'quote' },
 ] satisfies { name: string; label: string; format: LineFormat }[];
 
-export default function MarkdownEditor({ value, fontSize, onChange }: Props) {
+export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<Selection | null>(null);
+  const replacing = useRef(false);
   const formId = useId();
   const [insert, setInsert] = useState<{ kind: LinkKind; range: Selection } | null>(null);
   const [url, setUrl] = useState('');
@@ -39,6 +56,36 @@ export default function MarkdownEditor({ value, fontSize, onChange }: Props) {
       pending.current = null;
     }
   }, [value]);
+
+  useImperativeHandle(ref, () => ({
+    replaceFromOutside(next) {
+      const field = textarea.current;
+      // A hidden textarea (Preview layout) cannot take focus, so editing it in place would fail.
+      if (!field || !field.getClientRects().length) return false;
+      const edit = diffText(field.value, next);
+      if (!edit) return true;
+      const previousFocus = document.activeElement;
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field;
+      replacing.current = true;
+      try {
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(edit.start, edit.end);
+        // Going through the editing command keeps the change on the browser's undo stack.
+        const inserted = edit.text ? document.execCommand('insertText', false, edit.text) : document.execCommand('delete');
+        if (!inserted || field.value !== next) return false;
+        field.setSelectionRange(mapOffset(selectionStart, edit), mapOffset(selectionEnd, edit), selectionDirection ?? undefined);
+        field.scrollTop = scrollTop;
+        field.scrollLeft = scrollLeft;
+        return true;
+      } finally {
+        replacing.current = false;
+        if (previousFocus !== field) {
+          if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
+          else field.blur();
+        }
+      }
+    },
+  }), []);
 
   function apply(edit: Edit) {
     const field = textarea.current!;
@@ -139,7 +186,8 @@ export default function MarkdownEditor({ value, fontSize, onChange }: Props) {
       <div className="line-numbers" aria-hidden="true">{value.split('\n').map((_, i) => <div key={i}>{i + 1}</div>)}</div>
       <textarea ref={textarea} aria-label="Markdown editor" spellCheck={false} value={value} placeholder="Write here, then use the toolbar to format your text." style={{ fontSize }}
         onChange={event => {
-          if (insert) setInsert(null);
+          // An outside replacement must not close the link/image form the user may be filling in.
+          if (insert && !replacing.current) setInsert(null);
           onChange(event.target.value);
         }}
         onKeyDown={event => {

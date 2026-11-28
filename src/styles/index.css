@@ -266,3 +266,8 @@
 }
 .guide-compatibility > strong { color:var(--accent-ink); }
 .guide-compatibility p { margin:3px 0 0; }
+
+/* Live file sync: conflict banner shown when the file changes on disk while the tab has unsaved edits. */
+.sync-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 18px; border-bottom:1px solid var(--border); border-left:3px solid var(--accent); background:var(--tint); color:var(--ink); font-size:12px; }
+.sync-banner > div { display:flex; gap:8px; }
+.sync-banner .button { padding:6px 11px; font-size:11px; }
