@@ -90,3 +90,28 @@ export function insertBlock(source: string, { start, end }: Selection, text: str
   const suffix = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
   return replaceRange(start, end, prefix + text + suffix, prefix.length + selectionStart, prefix.length + selectionEnd);
 }
+
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+
+/** The smallest single replacement that turns `previous` into `next`, or null when they are equal. */
+export function diffText(previous: string, next: string): Edit | null {
+  if (previous === next) return null;
+  let start = 0;
+  const limit = Math.min(previous.length, next.length);
+  while (start < limit && previous.charCodeAt(start) === next.charCodeAt(start)) start++;
+  let tail = 0;
+  while (tail < limit - start && previous.charCodeAt(previous.length - 1 - tail) === next.charCodeAt(next.length - 1 - tail)) tail++;
+  // Never split a surrogate pair (emoji and other astral characters).
+  if (start > 0 && (isLowSurrogate(previous.charCodeAt(start)) || isLowSurrogate(next.charCodeAt(start)))) start--;
+  if (tail > 0 && isLowSurrogate(previous.charCodeAt(previous.length - tail))) tail--;
+  const end = previous.length - tail;
+  const text = next.slice(start, next.length - tail);
+  return replaceRange(start, end, text);
+}
+
+/** Where `offset` in the old text lands after `edit`; offsets inside the replaced range clamp to its new bounds. */
+export function mapOffset(offset: number, edit: Edit) {
+  if (offset <= edit.start) return offset;
+  if (offset >= edit.end) return offset + edit.text.length - (edit.end - edit.start);
+  return Math.min(offset, edit.start + edit.text.length);
+}

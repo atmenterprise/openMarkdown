@@ -21,6 +21,7 @@
   - **Warm Sepia**: Optimized for long reading sessions and reduced eye strain.
 - **Dynamic Text Scale**: Adjust font size dynamically from `11px` to `24px` for optimal viewing and coding readability across both editor and preview sections.
 - **Session Persistence**: Safe and secure browser session state management. Your active layout, theme, font size, active tab, and tab contents are saved in the browser's local storage. You won't lose your work on accidental page refreshes.
+- **Live File Sync**: In Chrome and Edge, files you open from your computer stay linked. Changes made on disk, for example by an AI coding agent or a terminal command, appear within half a second without losing your cursor, scroll position or undo history. If you have unsaved edits, you choose whether to reload or keep them. Save writes back to the file (⌘S / Ctrl+S).
 - **Privacy First**: Completely client-side execution. Your drafts and files are processed locally in your browser and never sent to external servers or databases.
 
 ---

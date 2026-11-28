@@ -38,14 +38,16 @@ src/
   lib/              Framework-free TypeScript. No React imports here.
     storage.ts        localStorage access + `storageKeys` (the only place keys live).
     shareLink.ts      gzip + base64url share links in the URL fragment.
-    fileLaunch.ts     PWA File Handling (launchQueue) bridge.
-    markdownEditing.ts Pure text transforms for the formatting toolbar.
+    fileLaunch.ts     PWA File Handling (launchQueue) bridge; keeps file handles.
+    fileSync.ts       Live sync with files on disk: polling, write lock, open/drop with handles.
+    markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
     siteRoutes.ts     Route hashes and shared labels.
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
   content/          Static copy (e.g. welcome document).
   styles/           index.css (app + themes), markdownPreview.css (shared with HTML export).
-  types/            Shared types (index.ts) and ambient `.d.ts` module declarations.
-tests/              *.test.mjs files run by node:test.
+  types/            Shared types (index.ts) and ambient `.d.ts` declarations, including the
+                    File System Access API members TypeScript lacks.
+tests/              *.test.mjs files run by node:test; helpers/loadModule.mjs loads src/lib modules.
 public/             Files served verbatim (manifest, icons, guide screenshots).
 ```
 
@@ -70,7 +72,17 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 7. **Accessibility is required.** Use native elements (`<button>`, `<dialog>`, `<select>`),
    give icon-only controls an `aria-label`, mark decorative SVGs `aria-hidden`, and open modals
    with `dialog.showModal()` so focus is trapped and restored (see `LegalDialog`, `ShareDialog`).
-8. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
+8. **Live file sync.** Tabs opened from a local file (picker, drag-and-drop or "Open with")
+   keep a `FileLink` in `Workspace` state, in memory only. Only the active tab's file is polled
+   (500 ms while visible, immediately on window focus). Follow these rules:
+   - Write files only through `writeLinkedFile`, which holds the lock and sets the cooldown so a
+     save never reads back as an external change.
+   - Never overwrite a tab with `isDirty` set: queue the disk version in `conflicts` and let the
+     user choose.
+   - Apply disk text with `MarkdownEditorHandle.replaceFromOutside`, which keeps caret, scroll
+     and undo. Setting `value` directly loses the undo history.
+   - A `.md` download must not clear `isDirty` on a linked tab.
+9. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
    `html[data-theme]`. No CSS frameworks or CSS-in-JS. Preview styles that must also appear in
    HTML exports go in `styles/markdownPreview.css`.
 
@@ -90,8 +102,9 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 ## Tests
 
 - Tests live in `tests/*.test.mjs` and use `node:test` + `node:assert/strict`.
-- Pure modules in `lib/` are loaded by transpiling them with the `typescript` package (see
-  `tests/storage.test.mjs`). Add tests for new or changed `lib/` behaviour.
+- Pure modules in `lib/` are loaded with `tests/helpers/loadModule.mjs`, which transpiles them
+  and injects the browser globals a test fakes (see `tests/fileSync.test.mjs`). Modules meant
+  to be tested this way should not import other modules at runtime (type imports are fine). Add tests for new or changed `lib/` behaviour.
 - `npm run check` must pass before a change is considered done.
 
 ## Dependencies
