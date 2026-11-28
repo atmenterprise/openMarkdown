@@ -1,0 +1,119 @@
+# AGENTS.md
+
+Guidance for AI coding agents and human contributors working on **openMarkdown**.
+Read this before changing code. Keep it current when you change the structure or a convention.
+
+## What this project is
+
+A static, client-only Markdown editor and viewer (React 19 + TypeScript + Vite), deployed to
+GitHub Pages and installable as a PWA. There is **no backend**. Privacy is a product promise:
+document content must never be sent to a server we control.
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Install | `npm ci` (use `npm install <pkg>` only when adding a dependency) |
+| Dev server | `npm run dev` → http://localhost:5173 |
+| Typecheck | `npm run typecheck` |
+| Lint | `npm run lint` (oxlint) |
+| Unit tests | `npm test` (Node's built-in `node:test`) |
+| All checks | `npm run check` — run before you finish any change |
+| Production build | `npm run build` (typechecks, then outputs `dist/`) |
+
+Node `>=20.19` is required (`.nvmrc` pins 22). npm is the only package manager; commit
+`package-lock.json` whenever dependencies change and never add `yarn.lock` or `pnpm-lock.yaml`.
+
+## Layout
+
+```text
+src/
+  main.tsx          Entry: mounts <App/>, imports global CSS. Nothing else.
+  App.tsx           Hash router only. Picks a view from location.hash.
+  views/            Full screens chosen by the router.
+    Workspace.tsx           Editor/preview workspace (tabs, import, export, share).
+    SharedDocumentView.tsx  Read-only view for #share=… links.
+    LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
+  components/       Reusable UI. One default-exported component per file.
+  lib/              Framework-free TypeScript. No React imports here.
+    storage.ts        localStorage access + `storageKeys` (the only place keys live).
+    shareLink.ts      gzip + base64url share links in the URL fragment.
+    fileLaunch.ts     PWA File Handling (launchQueue) bridge.
+    markdownEditing.ts Pure text transforms for the formatting toolbar.
+    siteRoutes.ts     Route hashes and shared labels.
+    export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
+  content/          Static copy (e.g. welcome document).
+  styles/           index.css (app + themes), markdownPreview.css (shared with HTML export).
+  types/            Shared types (index.ts) and ambient `.d.ts` module declarations.
+tests/              *.test.mjs files run by node:test.
+public/             Files served verbatim (manifest, icons, guide screenshots).
+```
+
+## Design rules
+
+1. **Client-only and private.** Do not add network calls that carry document content,
+   analytics, or third-party scripts. Sharing works by putting the document into the URL
+   fragment (`#share=v1.…`), which browsers never send to the server.
+2. **Hash routing.** The site is served from a sub-path on GitHub Pages (`base: './'` in
+   `vite.config.ts`). Add routes as hash constants in `lib/siteRoutes.ts` and branch on them in
+   `App.tsx`. Use relative asset URLs (`./favicon.svg`), never root-absolute ones.
+3. **Logic in `lib/`, UI in `components/` and `views/`.** Anything testable without a DOM
+   framework (parsing, text editing, encoding, storage) belongs in `lib/` as plain exported
+   functions. Components should call these functions rather than embed the logic.
+4. **Persist through `lib/storage.ts`.** Use `readStored` / `writeStored` with a key from
+   `storageKeys`. Never call `localStorage` directly elsewhere. Never rename an existing key:
+   users would lose saved documents. Validate anything read back from storage.
+5. **Keep heavy dependencies lazy.** `pdfmake` and `docx` are loaded with dynamic
+   `import()` from `lib/export/index.ts`. Do not import them statically anywhere else.
+6. **Limits are deliberate.** Imports accept `.md`, `.markdown`, `.txt` up to 2 MB; share links
+   are capped (`maxDocumentBytes`, `maxLinkLength`). Keep UI copy in sync if you change them.
+7. **Accessibility is required.** Use native elements (`<button>`, `<dialog>`, `<select>`),
+   give icon-only controls an `aria-label`, mark decorative SVGs `aria-hidden`, and open modals
+   with `dialog.showModal()` so focus is trapped and restored (see `LegalDialog`, `ShareDialog`).
+8. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
+   `html[data-theme]`. No CSS frameworks or CSS-in-JS. Preview styles that must also appear in
+   HTML exports go in `styles/markdownPreview.css`.
+
+## Code conventions
+
+- TypeScript strict-ish settings from `tsconfig.app.json` (`noUnusedLocals`,
+  `verbatimModuleSyntax`, `erasableSyntaxOnly`): use `import type` for type-only imports and no
+  `enum`s or parameter properties.
+- ES modules only. Function components and hooks only; no class components.
+- Components: `PascalCase.tsx`, one default export. Modules in `lib/`: `camelCase.ts`, named
+  exports.
+- Import order: external packages, then internal modules (`../components`, `../lib`, …), then
+  types. Omit file extensions in `src/` imports.
+- 2-space indentation, single quotes, semicolons.
+- Comments explain *why*, not *what*. Keep user-facing copy friendly and plain.
+
+## Tests
+
+- Tests live in `tests/*.test.mjs` and use `node:test` + `node:assert/strict`.
+- Pure modules in `lib/` are loaded by transpiling them with the `typescript` package (see
+  `tests/storage.test.mjs`). Add tests for new or changed `lib/` behaviour.
+- `npm run check` must pass before a change is considered done.
+
+## Dependencies
+
+- Prefer the platform (CompressionStream, `<dialog>`, File System Access) over new packages.
+- Add runtime packages to `dependencies`, tooling and `@types/*` to `devDependencies`.
+- Justify any new dependency by bundle size; anything large must be lazy-loaded.
+
+## Deployment
+
+`.github/workflows/deploy.yml` runs `npm ci`, `npm run check` and `npm run build` on pushes to `main`
+and on pull requests, and publishes `dist/` to the `gh-pages` branch on pushes to `main`.
+Never commit `dist/`.
+
+## Licensing
+
+The project is licensed under Apache-2.0 (`LICENSE`, `NOTICE`). Keep `NOTICE` in place, keep
+`"license": "Apache-2.0"` in `package.json`, and only add dependencies whose licenses are
+compatible with Apache-2.0 (e.g. MIT, BSD, ISC, Apache-2.0; avoid GPL/AGPL).
+
+## Housekeeping
+
+- Delete files, exports and assets that nothing references. Don't leave dead code behind.
+- Don't commit editor folders (`.idea/`, `.vscode/`), `.env` files, or generated output.
+- Update `README.md` (user-facing) and this file (contributor-facing) when structure changes.
