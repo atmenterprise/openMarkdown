@@ -143,19 +143,20 @@ Never commit `dist/`.
 `.github/workflows/mcp-ci.yml` tests the MCP package on Node 20.19/22/24 (Linux and macOS) and
 installs the packed tarball to check the `openmarkdown-mcp` bin works, whenever the package changes.
 
-`.github/workflows/release-mcp.yml` publishes the MCP package to npm (with provenance) when a
-`openmarkdown-mcp-v<version>` tag is pushed, then creates a GitHub release. To release:
+`.github/workflows/release-mcp.yml` releases the MCP package; nobody tags by hand. On every push
+to `main` it checks `packages/openmarkdown-mcp/package.json`: a version with no
+`openmarkdown-mcp-v<version>` tag and not yet on npm is tested, published to npm (with
+provenance), tagged and given a GitHub release. To release, either:
 
-```bash
-npm version patch -w @appsthatmatter/openmarkdown-mcp --no-git-tag-version   # or minor / major
-git commit -am "openmarkdown-mcp 0.1.1"
-git tag openmarkdown-mcp-v0.1.1 && git push origin main openmarkdown-mcp-v0.1.1
-```
+- run **Release openmarkdown-mcp** from the Actions tab and pick `patch` / `minor` / `major` /
+  `prerelease` (it commits the bump to `main` as `github-actions[bot]`), or
+- bump `version` in a PR (`npm version patch -w @appsthatmatter/openmarkdown-mcp
+  --no-git-tag-version`) and merge it.
 
-The tag must equal the package `version`, and a version can only be published once. Versions
-with a pre-release suffix (`0.2.0-beta.1`) go to the `next` dist-tag; `npx -y` users get `latest`.
-The workflow authenticates with npm trusted publishing (configured on npmjs.com for this repo,
-workflow `release-mcp.yml`, environment `npm`) or, failing that, the `NPM_TOKEN` secret.
+A version can only be published once. Pre-release versions (`0.2.0-beta.1`) go to the `next`
+dist-tag; `npx -y` users get `latest`. The workflow authenticates with npm trusted publishing
+(configured on npmjs.com for this repo, workflow `release-mcp.yml`, environment `npm`) or,
+failing that, the `NPM_TOKEN` secret.
 
 ## Licensing
 

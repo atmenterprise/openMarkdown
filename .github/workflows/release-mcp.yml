@@ -1,34 +1,115 @@
 name: Release openmarkdown-mcp
 
-# Publishes @appsthatmatter/openmarkdown-mcp to npm when a tag like `openmarkdown-mcp-v0.1.0` is
-# pushed. The tag must match the version in packages/openmarkdown-mcp/package.json.
+# Releases @appsthatmatter/openmarkdown-mcp without any manual tagging:
+#
+# - Push to main: if packages/openmarkdown-mcp/package.json holds a version that has no
+#   `openmarkdown-mcp-v<version>` tag and isn't on npm yet, it is tested, published, tagged and
+#   given a GitHub release. Otherwise nothing happens.
+# - Run workflow (Actions tab): pick patch / minor / major / prerelease. The workflow bumps the
+#   version, commits it to main, then releases it as above. Pick "none" to retry the current one.
 #
 # Authentication: npm trusted publishing (OIDC) once it is configured for the package on
 # npmjs.com, otherwise the NPM_TOKEN repository secret. npm only allows trusted publishing for a
 # package that already exists, so the very first release needs NPM_TOKEN.
 on:
   push:
-    tags:
-      - 'openmarkdown-mcp-v*'
+    branches:
+      - main
+    paths:
+      - 'packages/openmarkdown-mcp/package.json'
+      - '.github/workflows/release-mcp.yml'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump'
+        type: choice
+        options: [patch, minor, major, prerelease, none]
+        default: patch
 
 concurrency:
   group: release-openmarkdown-mcp
   cancel-in-progress: false
 
+env:
+  PACKAGE: '@appsthatmatter/openmarkdown-mcp'
+  PACKAGE_DIR: packages/openmarkdown-mcp
+  TAG_PREFIX: openmarkdown-mcp-v
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      dist_tag: ${{ steps.plan.outputs.dist_tag }}
+    steps:
+      - name: Only release from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases run from main only (got $GITHUB_REF)."
+          exit 1
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all tags, to see whether this version was already released
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # Work out the version without committing anything; the publish job repeats the bump
+      # only after CI has passed.
+      - name: Bump version (dry run)
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        run: npm version "${{ inputs.bump }}" --preid beta -w "$PACKAGE" --no-git-tag-version --ignore-scripts
+
+      - name: Decide whether to release
+        id: plan
+        run: |
+          version="$(node -p "require('./$PACKAGE_DIR/package.json').version")"
+          tag="$TAG_PREFIX$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "dist_tag=next" >> "$GITHUB_OUTPUT"; else echo "dist_tag=latest" >> "$GITHUB_OUTPUT"; fi
+
+          released=""
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then released="tag $tag already exists"; fi
+          if npm view "$PACKAGE@$version" version > /dev/null 2>&1; then released="$PACKAGE@$version is already on npm"; fi
+
+          if [ -z "$released" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Releasing $PACKAGE@$version" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::Nothing to release: $released. Pick a version bump."
+            exit 1
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to release: $released." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   ci:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/mcp-ci.yml
 
   publish:
-    needs: ci
+    needs: [prepare, ci]
     runs-on: ubuntu-latest
     environment: npm
     permissions:
-      contents: write # create the GitHub release
+      contents: write # push the version bump, the tag and the GitHub release
       id-token: write # npm provenance and trusted publishing
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      DIST_TAG: ${{ needs.prepare.outputs.dist_tag }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -41,41 +122,47 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
+      # Pushes made with GITHUB_TOKEN don't start other workflows, so this commit doesn't
+      # re-trigger this one. The push fails if main moved since the run started, which is what
+      # we want: rerun the workflow on the new main.
+      - name: Commit version bump
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        run: |
+          npm version "${{ inputs.bump }}" --preid beta -w "$PACKAGE" --no-git-tag-version --ignore-scripts
+          actual="$(node -p "require('./$PACKAGE_DIR/package.json').version")"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::Bumped to $actual but planned $VERSION."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$PACKAGE_DIR/package.json" package-lock.json
+          git commit -m "openmarkdown-mcp $VERSION"
+          git push origin HEAD:main
+
       - name: Install Dependencies
         run: npm ci
 
-      - name: Check tag matches package version
-        id: version
-        run: |
-          version="$(node -p "require('./packages/openmarkdown-mcp/package.json').version")"
-          tag="${GITHUB_REF_NAME#openmarkdown-mcp-v}"
-          if [ "$version" != "$tag" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
-            exit 1
-          fi
-          if npm view "@appsthatmatter/openmarkdown-mcp@$version" version > /dev/null 2>&1; then
-            echo "::error::@appsthatmatter/openmarkdown-mcp@$version is already on npm. Bump the version."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" == *-* ]]; then echo "dist_tag=next" >> "$GITHUB_OUTPUT"; else echo "dist_tag=latest" >> "$GITHUB_OUTPUT"; fi
-
       - name: Publish to npm
-        run: npm publish -w @appsthatmatter/openmarkdown-mcp --provenance --access public --tag "${{ steps.version.outputs.dist_tag }}"
+        run: npm publish -w "$PACKAGE" --provenance --access public --tag "$DIST_TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Create GitHub release
+      - name: Tag and create GitHub release
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "openmarkdown-mcp v${{ steps.version.outputs.version }}" \
-            --notes "Published to npm: https://www.npmjs.com/package/@appsthatmatter/openmarkdown-mcp/v/${{ steps.version.outputs.version }}
+          prerelease=()
+          if [ "$DIST_TAG" = next ]; then prerelease=(--prerelease); fi
+          notes="Published to npm: https://www.npmjs.com/package/$PACKAGE/v/$VERSION
 
           Add it to Claude Code:
 
           \`\`\`bash
-          claude mcp add --transport stdio openmarkdown -- npx -y @appsthatmatter/openmarkdown-mcp
-          \`\`\`" \
-            $([[ "${{ steps.version.outputs.dist_tag }}" == next ]] && echo --prerelease)
+          claude mcp add --transport stdio openmarkdown -- npx -y $PACKAGE
+          \`\`\`"
+          gh release create "$TAG_PREFIX$VERSION" \
+            --target "$(git rev-parse HEAD)" \
+            --title "openmarkdown-mcp v$VERSION" \
+            --notes "$notes" \
+            "${prerelease[@]}"
         env:
           GH_TOKEN: ${{ github.token }}

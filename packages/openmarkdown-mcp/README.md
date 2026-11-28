@@ -84,7 +84,7 @@ npm test -w @appsthatmatter/openmarkdown-mcp
 claude mcp add --transport stdio openmarkdown-dev -- node "$PWD/packages/openmarkdown-mcp/bin/openmarkdown-mcp.js"
 ```
 
-Releases are published to npm by GitHub Actions when an `openmarkdown-mcp-v<version>` tag is pushed (see `AGENTS.md` in the repository).
+Releases are published to npm, tagged and given a GitHub release by GitHub Actions whenever the version in `package.json` changes on `main` (see `AGENTS.md` in the repository).
 
 The wire protocol lives in `src/protocol.ts`, and the web app keeps a copy in `src/lib/agentBridge.ts`. Bump `protocolVersion` in both when a message shape changes. A tab that speaks a different version is disconnected with close code `4000`.
 

@@ -16,6 +16,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/mcp-ci.yml'
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
