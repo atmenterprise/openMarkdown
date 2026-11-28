@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import AgentBridgeDialog from '../components/AgentBridgeDialog';
 import DesktopSetupLink from '../components/DesktopSetupLink';
 import Icon from '../components/Icon';
 import LegalDialog from '../components/LegalDialog';
@@ -10,9 +11,11 @@ import type { MarkdownEditorHandle } from '../components/MarkdownEditor';
 import ShareDialog from '../components/ShareDialog';
 import SiteHeader from '../components/SiteHeader';
 import { welcomeMarkdown } from '../content/welcome';
+import { useAgentBridge } from '../hooks/useAgentBridge';
 import { exportDocument, exportFilename, exportFormats } from '../lib/export';
 import type { ExportFormat } from '../lib/export';
 import { listenForFileLaunches } from '../lib/fileLaunch';
+import { findHeading, listHeadings, normalizeHeading } from '../lib/markdownOutline';
 import { createFileLink, droppedFiles, pickFiles, readExternalChange, watchFile, writeLinkedFile } from '../lib/fileSync';
 import type { FileLink, OpenedFile } from '../lib/fileSync';
 import type { SharedDocument } from '../lib/shareLink';
@@ -28,6 +31,8 @@ function without<T>(record: Record<string, T>, key: string) {
   delete next[key];
   return next;
 }
+const lineAt = (text: string, offset: number) => text.slice(0, offset).split('\n').length;
+const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {};
 const saveShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S';
 const defaultTabs: MarkdownTab[] = [{ id: 'welcome', name: 'Welcome.md', content: welcomeMarkdown, isDirty: false }];
 
@@ -62,6 +67,7 @@ export default function Workspace() {
   const [conflicts, setConflicts] = useState<Record<string, string>>({});
   const [diskStatus, setDiskStatus] = useState<{ id: string; message: string } | null>(null);
   const [savingToDisk, setSavingToDisk] = useState(false);
+  const [agentDialog, setAgentDialog] = useState(false);
   const editor = useRef<MarkdownEditorHandle>(null);
   const tabsRef = useRef(tabs);
   const activeIdRef = useRef(activeId);
@@ -264,6 +270,86 @@ export default function Workspace() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+  // Requests from coding agents via the local openmarkdown-mcp bridge (see lib/agentBridge.ts).
+  const requireActive = () => {
+    if (!active) throw new Error('No document is open in openMarkdown. Call open_in_editor to open one.');
+    return active;
+  };
+  const bridge = useAgentBridge({
+    getActiveDocument: () => {
+      const tab = requireActive();
+      const selection = editor.current?.getSelection() ?? { start: tab.content.length, end: tab.content.length };
+      return {
+        fileName: tab.name,
+        isDirty: tab.isDirty,
+        linkedToDisk: Boolean(links[tab.id]),
+        fullMarkdown: tab.content,
+        selectedText: tab.content.slice(selection.start, selection.end),
+        selectionRange: { ...selection, startLine: lineAt(tab.content, selection.start), endLine: lineAt(tab.content, selection.end) },
+        cursorLine: lineAt(tab.content, selection.end),
+      };
+    },
+    updateContent: params => {
+      const { mode, markdown, highlightDiff } = asRecord(params);
+      if ((mode !== 'full' && mode !== 'selection') || typeof markdown !== 'string') throw new Error('updateContent needs mode "full" or "selection" and markdown text.');
+      const tab = requireActive();
+      const before = tab.content;
+      const range = mode === 'full' ? { start: 0, end: before.length }
+        : editor.current?.getSelection() ?? { start: before.length, end: before.length };
+      const highlight = highlightDiff === true;
+      const undoable = mode === 'full'
+        ? editor.current?.replaceFromOutside(markdown, { highlight }) ?? false
+        : editor.current?.replaceRange(range.start, range.end, markdown, { highlight }) ?? false;
+      if (!undoable) {
+        const next = mode === 'full' ? markdown : before.slice(0, range.start) + markdown + before.slice(range.end);
+        setTabs(prev => prev.map(item => item.id === tab.id && item.content !== next ? { ...item, content: next, isDirty: true } : item));
+      }
+      setNotice({ message: `Your coding agent updated ${tab.name}.${undoable ? ` Press ${saveShortcut.startsWith('⌘') ? '⌘Z' : 'Ctrl+Z'} in the editor to undo.` : ''}` });
+      return { fileName: tab.name, mode, undoable,
+        replacedRange: { ...range, startLine: lineAt(before, range.start), endLine: lineAt(before, range.end) } };
+    },
+    scrollToHeading: params => {
+      const { headingText } = asRecord(params);
+      if (typeof headingText !== 'string') throw new Error('scrollToHeading needs headingText.');
+      const tab = requireActive();
+      const headings = listHeadings(tab.content);
+      const match = findHeading(headings, headingText);
+      if (!match) {
+        throw new Error(headings.length
+          ? `No heading matches "${headingText}" in ${tab.name}. Headings: ${headings.slice(0, 40).map(h => `${'#'.repeat(h.level)} ${h.text}`).join(' | ')}`
+          : `${tab.name} has no headings.`);
+      }
+      const scrolled: string[] = [];
+      if (layout !== 'preview' && editor.current?.revealOffset(match.heading.offset)) scrolled.push('editor');
+      if (layout !== 'editor' && preview.current) {
+        const target = Array.from(preview.current.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+          .filter(element => normalizeHeading(element.textContent ?? '') === match.normalized)[match.occurrence];
+        // scrollIntoView scrolls whichever ancestor actually scrolls: the preview pane or, for long documents, the page.
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          scrolled.push('preview');
+        }
+      }
+      return { heading: match.heading.text, level: match.heading.level, line: match.heading.line, scrolled };
+    },
+    openDocument: params => {
+      const { title, markdown } = asRecord(params);
+      if (typeof markdown !== 'string') throw new Error('openDocument needs markdown text.');
+      const base = (typeof title === 'string' && title.trim() ? title.trim() : 'Agent notes').slice(0, 200);
+      const name = /\.(md|markdown|txt)$/i.test(base) ? base : `${base}.md`;
+      const tab: MarkdownTab = { id: crypto.randomUUID(), name, content: markdown, isDirty: false };
+      setTabs(prev => [...prev, tab]);
+      setActiveId(tab.id);
+      setNotice({ message: `Your coding agent opened ${name}.` });
+      window.focus();
+      return { fileName: name, focused: document.hasFocus() };
+    },
+    focus: () => {
+      window.focus();
+      return { focused: document.hasFocus() };
+    },
+  });
+
   const download = async () => {
     if (!active || !preview.current || exporting) return;
     const filename = exportFilename(active.name, exportFormat);
@@ -332,7 +418,7 @@ export default function Workspace() {
             </div>
           </div>}
           {active ? <div className={`panels layout-${layout}`}><section className="source-panel"><div className="panel-label"><span><Icon name="code" size={14}/> MARKDOWN</span></div><MarkdownEditor ref={editor} key={active.id} value={active.content} fontSize={fontSize} onChange={content => setTabs(prev => prev.map(tab => tab.id === active.id && tab.content !== content ? { ...tab, content, isDirty: true } : tab))}/></section><section className="preview-panel"><div className="panel-label"><span><Icon name="eye" size={14}/> PREVIEW</span><span className="live"><i/> Live preview</span></div><div className="preview-scroll"><article ref={preview} className="markdown-preview" style={{ fontSize }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{active.content || '*Your words will come to life here.*'}</ReactMarkdown></article></div></section></div> : <div className="empty-state"><Icon name="file" size={40}/><h2>A fresh start awaits</h2><p>Create a document or upload your Markdown files.</p><button className="button primary" onClick={create}><Icon name="plus"/> New document</button></div>}
-          <div className="editor-status"><span role="status"><span className="status-dot"/> {activeLink ? diskStatus?.id === active?.id ? diskStatus.message : `Live sync with ${active?.name} on disk · ${saveShortcut} to save` : saveFailed ? 'Browser storage unavailable or full. Download your documents to keep them.' : active ? 'Saved in this browser · available next visit' : 'Ready when you are'}</span><div><span>{words} words</span><span>{active?.content.length || 0} characters</span><span>Markdown</span><span>UTF-8</span></div></div>
+          <div className="editor-status"><span role="status"><span className="status-dot"/> {activeLink ? diskStatus?.id === active?.id ? diskStatus.message : `Live sync with ${active?.name} on disk · ${saveShortcut} to save` : saveFailed ? 'Browser storage unavailable or full. Download your documents to keep them.' : active ? 'Saved in this browser · available next visit' : 'Ready when you are'}</span><div>{bridge.status === 'connected' && <span className="mcp-status" title="Coding agents can read and edit the open document">MCP Connected</span>}<span>{words} words</span><span>{active?.content.length || 0} characters</span><span>Markdown</span><span>UTF-8</span></div></div>
           {sharing && <ShareDialog document={sharing} onClose={() => setSharing(null)}/>}
           {notice && <div className="toast" role="status">
             <span>{notice.message}</span>
@@ -342,8 +428,9 @@ export default function Workspace() {
         </div>
       </main>
     </div>
-    <footer className="footer"><span>© {new Date().getFullYear()} <a href="https://www.appsthatmatter.uk" target="_blank" rel="noreferrer">Apps That Matter</a></span><nav className="footer-legal" aria-label="Website information"><DesktopSetupLink/><button onClick={() => setLegalSection('privacy')}>Privacy</button><button onClick={() => setLegalSection('disclaimer')}>Disclaimer</button></nav><span>Made with care. Open for everyone. <span>↗</span></span></footer>
+    <footer className="footer"><span>© {new Date().getFullYear()} <a href="https://www.appsthatmatter.uk" target="_blank" rel="noreferrer">Apps That Matter</a></span><nav className="footer-legal" aria-label="Website information"><DesktopSetupLink/><button onClick={() => setAgentDialog(true)}>Agent bridge{bridge.port ? ' · On' : ''}</button><button onClick={() => setLegalSection('privacy')}>Privacy</button><button onClick={() => setLegalSection('disclaimer')}>Disclaimer</button></nav><span>Made with care. Open for everyone. <span>↗</span></span></footer>
     <LegalDialog section={legalSection} onClose={() => setLegalSection(null)}/>
+    <AgentBridgeDialog open={agentDialog} status={bridge.status} port={bridge.port} onEnable={bridge.enable} onDisable={bridge.disable} onClose={() => setAgentDialog(false)}/>
     {dragging && <div className="drop-overlay"><div><Icon name="upload" size={42}/><h2>Make room for your ideas.</h2><p>Drop your Markdown files to open them together.</p><small>.md, .markdown, .txt · up to 2 MB per file</small></div></div>}
   </div>;
 }

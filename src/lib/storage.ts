@@ -5,6 +5,8 @@ export const storageKeys = {
   layout: 'openmarkdown_layout',
   theme: 'openmarkdown_theme',
   fontSize: 'openmarkdown_font_size',
+  /** Port of the local openmarkdown-mcp bridge; empty when the user has not turned it on. */
+  agentBridge: 'openmarkdown_agent_bridge',
 } as const;
 
 /** Read persistent settings, falling back to documents from an older session. */

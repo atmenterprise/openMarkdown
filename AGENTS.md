@@ -18,7 +18,8 @@ document content must never be sent to a server we control.
 | Typecheck | `npm run typecheck` |
 | Lint | `npm run lint` (oxlint) |
 | Unit tests | `npm test` (Node's built-in `node:test`) |
-| All checks | `npm run check` — run before you finish any change |
+| All checks | `npm run check` — run before you finish any change (includes the MCP package) |
+| MCP package | `npm test -w @appsthatmatter/openmarkdown-mcp` (builds, then runs real-socket tests) |
 | Production build | `npm run build` (typechecks, then outputs `dist/`) |
 
 Node `>=20.19` is required (`.nvmrc` pins 22). npm is the only package manager; commit
@@ -35,11 +36,14 @@ src/
     SharedDocumentView.tsx  Read-only view for #share=… links.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
+  hooks/            React hooks that wrap lib/ services (useAgentBridge).
   lib/              Framework-free TypeScript. No React imports here.
     storage.ts        localStorage access + `storageKeys` (the only place keys live).
     shareLink.ts      gzip + base64url share links in the URL fragment.
     fileLaunch.ts     PWA File Handling (launchQueue) bridge; keeps file handles.
     fileSync.ts       Live sync with files on disk: polling, write lock, open/drop with handles.
+    agentBridge.ts    WebSocket client for openmarkdown-mcp (opt-in, backoff, request handling).
+    markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
     siteRoutes.ts     Route hashes and shared labels.
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
@@ -48,13 +52,17 @@ src/
   types/            Shared types (index.ts) and ambient `.d.ts` declarations, including the
                     File System Access API members TypeScript lacks.
 tests/              *.test.mjs files run by node:test; helpers/loadModule.mjs loads src/lib modules.
+packages/
+  openmarkdown-mcp/ Published npm package (npm workspace): MCP stdio server + loopback WebSocket
+                    bridge. src/protocol.ts defines the wire protocol; test/ uses real sockets.
 public/             Files served verbatim (manifest, icons, guide screenshots).
 ```
 
 ## Design rules
 
 1. **Client-only and private.** Do not add network calls that carry document content,
-   analytics, or third-party scripts. Sharing works by putting the document into the URL
+   analytics, or third-party scripts. The one exception is the opt-in agent bridge, which
+   talks only to `ws://127.0.0.1` (see rule 9). Sharing works by putting the document into the URL
    fragment (`#share=v1.…`), which browsers never send to the server.
 2. **Hash routing.** The site is served from a sub-path on GitHub Pages (`base: './'` in
    `vite.config.ts`). Add routes as hash constants in `lib/siteRoutes.ts` and branch on them in
@@ -82,7 +90,20 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    - Apply disk text with `MarkdownEditorHandle.replaceFromOutside`, which keeps caret, scroll
      and undo. Setting `value` directly loses the undo history.
    - A `.md` download must not clear `isDirty` on a linked tab.
-9. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
+9. **Agent bridge (MCP).** `packages/openmarkdown-mcp` exposes MCP tools over stdio and
+   relays them over `ws://127.0.0.1:<port>` to the tab the user focused most recently.
+   - Never connect without opt-in: either the stored `storageKeys.agentBridge` port or a
+     `#mcp=PORT` launch fragment. Failed WebSockets always log console errors and may trigger
+     a local-network permission prompt.
+   - Browser handlers live in `Workspace` (`useAgentBridge({...})`). They must throw `Error`s
+     whose messages tell the agent what to do next.
+   - Edits go through `MarkdownEditorHandle` (`replaceRange` / `replaceFromOutside`) so they
+     stay undoable, and they leave the tab dirty for the user to review.
+   - Keep `src/lib/agentBridge.ts` and `packages/openmarkdown-mcp/src/protocol.ts` in sync, and
+     bump `protocolVersion` in both for breaking changes.
+   - The package never writes to stdout except MCP messages; log with stderr.
+   - The server binds only to 127.0.0.1 and checks `Origin` and `Host` on every handshake.
+10. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
    `html[data-theme]`. No CSS frameworks or CSS-in-JS. Preview styles that must also appear in
    HTML exports go in `styles/markdownPreview.css`.
 
@@ -118,6 +139,9 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 `.github/workflows/deploy.yml` runs `npm ci`, `npm run check` and `npm run build` on pushes to `main`
 and on pull requests, and publishes `dist/` to the `gh-pages` branch on pushes to `main`.
 Never commit `dist/`.
+
+The MCP package is published to npm by hand: `npm publish -w @appsthatmatter/openmarkdown-mcp`
+(`prepack` builds it). Bump its `version` for every release; `npx -y` users get the newest one.
 
 ## Licensing
 

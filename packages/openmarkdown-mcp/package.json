@@ -1,0 +1,58 @@
+{
+  "name": "@appsthatmatter/openmarkdown-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets Claude Code, Codex CLI and other agents read, edit and navigate the document open in openMarkdown.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "markdown",
+    "openmarkdown",
+    "claude-code",
+    "codex"
+  ],
+  "homepage": "https://openmarkdown.appsthatmatter.uk",
+  "bugs": {
+    "url": "https://github.com/atmenterprise/openMarkdown/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atmenterprise/openMarkdown.git",
+    "directory": "packages/openmarkdown-mcp"
+  },
+  "license": "Apache-2.0",
+  "author": "Apps That Matter (https://www.appsthatmatter.uk)",
+  "type": "module",
+  "bin": {
+    "openmarkdown-mcp": "bin/openmarkdown-mcp.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check": "npm run typecheck && npm test",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/ws": "^8.18.2",
+    "typescript": "~6.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}

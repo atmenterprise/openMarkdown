@@ -35,6 +35,8 @@ export default function LegalDialog({ section, onClose }: { section: LegalSectio
         <p>There is no sign-in, tracking cookie, analytics script, or advertising in this app. We do not collect, sell, or use your content to train AI models.</p>
         <h3>Share links</h3>
         <p>A share link contains a compressed copy of the document and its filename inside the link itself. Anyone with the link can read and forward that copy, and it cannot be revoked. Do not use share links for confidential, personal, or sensitive information.</p>
+        <h3>Coding agents (optional)</h3>
+        <p>If you turn on the Agent bridge, openMarkdown connects to the openmarkdown-mcp program on your own computer (address 127.0.0.1) so coding agents you run, such as Claude Code or Codex CLI, can read and edit the open document. Documents then pass to that program and to the agent, which may send them to its AI provider under that provider’s terms. The bridge is off unless you turn it on, or an agent you run opens openMarkdown for you; turn it off at any time from the footer.</p>
         <h3>Storage between visits</h3>
         <p>Open documents, filenames, edits, the selected document, and display preferences are stored in this browser’s local storage so you can return to them later. Older session storage may be read to preserve documents from a previous version.</p>
         <p>Close a document using its × button to remove it from the saved document list. To remove all stored app data, clear this website’s site data in your browser settings. Downloaded copies remain on your device until you delete them separately.</p>
