@@ -251,6 +251,7 @@
 }
 
 .desktop-setup-link svg { flex-shrink:0; }
+.agent-bridge-link { border:0; padding:0; background:transparent; font-size:inherit; }
 .footer-legal .desktop-setup-link svg { width:13px; height:13px; }
 .guide-browser-options { margin:0; padding-left:18px; color:var(--muted); font-size:13px; line-height:1.75; }
 

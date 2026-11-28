@@ -381,7 +381,7 @@ export default function Workspace() {
 
   return <div className="app" onDragEnter={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) { dragDepth.current++; setDragging(true); } }} onDragOver={e => e.preventDefault()} onDragLeave={e => { e.preventDefault(); if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }} onDrop={e => { e.preventDefault(); dragDepth.current = 0; setDragging(false); if (e.dataTransfer.files.length) void droppedFiles(e.dataTransfer).then(files => importFiles(files)); }}>
     <input ref={input} type="file" multiple accept=".md,.markdown,.txt" hidden onChange={e => { if (e.target.files?.length) void importFiles(Array.from(e.target.files, file => ({ file }))); e.target.value = ''; }}/>
-    <SiteHeader/>
+    <SiteHeader onAgentBridge={() => setAgentDialog(true)} agentBridgeOn={Boolean(bridge.port)}/>
     <div className="workspace-shell">
       <aside className="sidebar">
         <button className="button primary upload-button" onClick={() => void openFiles()} disabled={importing}><Icon name="upload"/>{importing ? 'Importing…' : 'Upload files'}<span className="button-plus">+</span></button>
