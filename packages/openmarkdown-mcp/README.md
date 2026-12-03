@@ -29,7 +29,7 @@ codex mcp add openmarkdown -- npx -y @appsthatmatter/openmarkdown-mcp
 Then connect the editor in one of two ways:
 
 - **Let the agent do it.** Ask the agent to "open this in openMarkdown". `open_in_editor` launches an app window that connects by itself.
-- **Do it yourself.** Open openMarkdown in Chrome or Edge, choose **Agent bridge** in the footer and click **Turn on**.
+- **Do it yourself.** Open openMarkdown in Chrome or Edge, choose **Agent bridge** in the top bar or footer and click **Turn on**.
 
 When the tab is connected, the status bar shows **MCP Connected**. The first time a public site connects to your computer, Chrome or Edge may ask you to allow access to apps on this device. Allow it.
 
