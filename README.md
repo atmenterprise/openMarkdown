@@ -1,50 +1,61 @@
 # openMarkdown
 
-> A premium, easy, and secure web-based Markdown Collaborator and Viewer.
+> A calm, private Markdown editor and viewer for words, data and AI agents.
 
-**openMarkdown** is a fast, responsive, and locally-secure Markdown editor and formatter built using modern web technologies. Designed with a focus on user experience, it features a fluid tabbed workspace, real-time live preview rendering, drag-and-drop file imports, session persistence, and fully customizable themes.
+**openMarkdown** runs entirely in your browser. Write with a live preview, open many documents at once, keep files on disk in sync, share a read-only copy as a link, and export to Markdown, text, PDF, Word or HTML. There is no account and no server: your documents stay on your device.
 
 ---
 
 ## ✦ Key Features
 
-- **Tabbed Workspace**: Edit and preview multiple Markdown files simultaneously. Rename tabs on the fly by double-clicking on the tab title.
-- **Drag-and-Drop file imports**: Drop `.md` or `.txt` files directly into the browser window to open them as new tabs instantly.
-- **Live GFM Preview**: Real-time side-by-side rendering using GitHub Flavored Markdown (GFM) logic (including checklists, custom tables, blockquotes, code-blocks, etc.).
-- **Multiple Workspace Layouts**: Swap layouts on the fly depending on your current focus:
-  - **Split View** (Side-by-side Editor & Preview)
-  - **Editor Mode** (Full width code input)
-  - **Preview Mode** (Full width formatted reading view)
-- **Visual Theme Presets**:
-  - **Sleek Dark**: Custom-tailored dark theme with subtle glows.
-  - **Light Presets**: A clean, accessible light mode.
-  - **Warm Sepia**: Optimized for long reading sessions and reduced eye strain.
-- **Dynamic Text Scale**: Adjust font size dynamically from `11px` to `24px` for optimal viewing and coding readability across both editor and preview sections.
-- **Session Persistence**: Safe and secure browser session state management. Your active layout, theme, font size, active tab, and tab contents are saved in the browser's local storage. You won't lose your work on accidental page refreshes.
-- **Live File Sync**: In Chrome and Edge, files you open from your computer stay linked. Changes made on disk, for example by an AI coding agent or a terminal command, appear within half a second without losing your cursor, scroll position or undo history. If you have unsaved edits, you choose whether to reload or keep them. Save writes back to the file (⌘S / Ctrl+S).
-- **Coding-agent bridge (MCP)**: Claude Code, Codex CLI, Cursor and other MCP clients can read the document you have open and your selection, rewrite the selection as an undoable edit, scroll to a heading, and open new tabs. This goes through the local [`@appsthatmatter/openmarkdown-mcp`](packages/openmarkdown-mcp) server, which you turn on under **Agent bridge** in the top bar or footer.
-- **Privacy First**: Completely client-side execution. Your drafts and files are processed locally in your browser and never sent to external servers or databases.
+- **Clean, focused workspace**: A collapsible sidebar lists your documents, and a slim top bar holds everything you need for the open one: layout, Share, Export and display settings. On phones the sidebar opens as a drawer.
+- **Several documents at once**: Create, upload or drop as many documents as you like. Click a document's name in the top bar (or double-click it in the sidebar) to rename it.
+- **Drag-and-drop imports**: Drop `.md`, `.markdown` or `.txt` files (up to 2 MB each) anywhere in the window to open them.
+- **Live GFM preview**: GitHub Flavored Markdown rendering, including tables, task lists, blockquotes and code blocks.
+- **Three layouts**: Switch between **Editor**, **Split** (side by side) and **Preview** from the top bar. **Full screen** gives you a distraction-free reading view.
+- **Formatting toolbar**: Headings, bold, italic, strikethrough, inline code, lists, checklists, quotes, links, images, code blocks and tables, with tooltips that show keyboard shortcuts.
+- **Themes and text size**: Light, Dark and Sepia themes, and text from `11px` to `24px`, all in the **Display** menu.
+- **Share links**: Share a read-only snapshot of a document as a link. The document is compressed into the link's fragment, which browsers never send to a server.
+- **Export**: Download as Markdown, plain text, PDF, Word (`.docx`) or HTML from the **Export** menu.
+- **Saved between visits**: Documents, the open document, layout, theme, text size and sidebar state are kept in your browser's local storage.
+- **Live file sync**: In Chrome and Edge, files you open from your computer stay linked. Changes made on disk, for example by an AI coding agent or a terminal command, appear within half a second without losing your cursor, scroll position or undo history. If you have unsaved edits, a banner lets you choose whether to reload from disk or keep your changes. **Save** writes back to the file.
+- **Coding-agent bridge (MCP)**: Claude Code, Codex CLI, Cursor and other MCP clients can read the open document and your selection, rewrite the selection as an undoable edit, scroll to a heading, and open new documents. Edits stay unsaved so you can review them first. This goes through the local [`@appsthatmatter/openmarkdown-mcp`](packages/openmarkdown-mcp) server, which you turn on under **Agent bridge** in the sidebar.
+- **Installable app**: Install openMarkdown as a desktop app (PWA) and open Markdown files straight from your file manager.
+- **Privacy first**: Everything runs client-side. Your drafts and files are processed in your browser and never sent to our servers.
+
+### Keyboard shortcuts
+
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Bold | ⌘B | Ctrl+B |
+| Italic | ⌘I | Ctrl+I |
+| Save a linked file to disk | ⌘S | Ctrl+S |
+| Show or hide the sidebar | ⌘\ | Ctrl+\ |
+| Undo an edit (including agent edits) | ⌘Z | Ctrl+Z |
+| Leave full screen | Esc | Esc |
 
 ---
 
 ## Open local Markdown files
 
-Install OpenMarkdown from the address bar or browser menu in a desktop browser that supports web app file handling, such as Chrome or Microsoft Edge. Then right-click a `.md` or `.markdown` file in File Explorer (Windows), Finder (macOS), or your Linux file manager and choose **Open with → OpenMarkdown**. Approve the browser’s file access prompt if it appears. In Safari, use drag-and-drop or Upload files. OpenMarkdown reads the file locally and opens it in Preview. The site’s **Desktop setup** link has setup steps for each platform.
+Install openMarkdown from **Install app** in the sidebar, or from the address bar or browser menu, in a desktop browser that supports web app file handling, such as Chrome or Microsoft Edge. Then right-click a `.md` or `.markdown` file in File Explorer (Windows), Finder (macOS) or your Linux file manager and choose **Open with → OpenMarkdown**. Approve the browser's file access prompt if it appears. In Safari, use drag-and-drop or **Upload files**. openMarkdown reads the file locally and opens it in Preview. The **Desktop setup** link in the sidebar has steps for each platform.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Core Framework**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- **Bundler & Dev Server**: [Vite](https://vite.dev/)
-- **Styling**: Vanilla CSS (Fluid layouts, glassmorphism borders, theme-aware CSS variables, and dynamic transition animations)
-- **Markdown Processing**: Powered by `react-markdown` and `remark-gfm`
+- **Core framework**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- **Bundler and dev server**: [Vite](https://vite.dev/)
+- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) on theme-aware CSS variables (light, dark, sepia), with the [Geist](https://vercel.com/font) typeface
+- **UI primitives**: [Radix UI](https://www.radix-ui.com/) (dialogs, menus, tooltips, toggle group) in [shadcn/ui](https://ui.shadcn.com/)-style wrappers, with [Lucide](https://lucide.dev/) icons
+- **Markdown**: [`react-markdown`](https://github.com/remarkjs/react-markdown) and [`remark-gfm`](https://github.com/remarkjs/remark-gfm)
+- **Export**: [`pdfmake`](https://pdfmake.github.io/docs/) and [`docx`](https://docx.js.org/), loaded only when you export
 
 ---
 
 ## 🏗️ Architecture
 
-openMarkdown is a static, client-only single-page app. Documents never leave the browser: they are kept in `localStorage`, shared through compressed URL fragments, and exported in the browser. See [AGENTS.md](AGENTS.md) for the module layout, design rules and conventions contributors (human or AI) are expected to follow.
+openMarkdown is a static, client-only single-page app. Documents never leave the browser: they are kept in `localStorage`, shared through compressed URL fragments, and exported in the browser. See [AGENTS.md](AGENTS.md) for the module layout, design rules and conventions that contributors (human or AI) are expected to follow.
 
 ---
 
@@ -52,7 +63,7 @@ openMarkdown is a static, client-only single-page app. Documents never leave the
 
 ### Prerequisites
 
-Make sure you have [Node.js](https://nodejs.org/) installed (v20.19 or newer; `.nvmrc` pins v22).
+[Node.js](https://nodejs.org/) v20.19 or newer (`.nvmrc` pins v22). npm is the only supported package manager.
 
 ### Installation
 
@@ -64,28 +75,29 @@ Make sure you have [Node.js](https://nodejs.org/) installed (v20.19 or newer; `.
 
 2. Install dependencies:
    ```bash
-   npm install
+   npm ci
    ```
 
-### Running Locally
+### Running locally
 
-To start the local development server:
-   ```bash
-   npm run dev
-   ```
-Open your browser and navigate to `http://localhost:5173`.
+```bash
+npm run dev
+```
+
+Then open `http://localhost:5173`.
 
 ### Quality checks
 
 ```bash
-npm run check   # typecheck + lint + unit tests
+npm run check   # typecheck + lint + unit tests (including the MCP package)
 ```
 
-### Production Build
+### Production build
 
 ```bash
 npm run build
 ```
+
 The output is written to `dist/`, ready to be served from any static host. Pushes to `main` deploy it to GitHub Pages.
 
 ---
@@ -95,15 +107,16 @@ The output is written to `dist/`, ready to be served from any static host. Pushe
 ```text
 ├── public/                  # Static assets served as-is (icons, manifest, guide images)
 ├── src/
-│   ├── main.tsx             # Entry point: mounts <App/> and global styles
+│   ├── main.tsx             # Entry point: applies the saved theme, mounts <App/> and global styles
 │   ├── App.tsx              # Hash router: workspace, shared document, desktop guide
-│   ├── components/          # Reusable UI pieces (header, dialogs, editor, icons)
-│   ├── hooks/               # React hooks wrapping lib/ services (agent bridge)
 │   ├── views/               # Top-level screens selected by the router
-│   ├── lib/                 # Framework-free logic (storage, share links, editing, export)
+│   ├── components/          # Reusable UI (document sidebar, site header, dialogs, editor)
+│   │   └── ui/              # Styled Radix primitives: Button, Dialog, DropdownMenu, Tooltip
+│   ├── hooks/               # React hooks wrapping lib/ services (agent bridge)
+│   ├── lib/                 # Framework-free logic (storage, share links, editing, file sync, export)
 │   │   └── export/          # Markdown → md / txt / html / pdf / docx
 │   ├── content/             # Static copy such as the welcome document
-│   ├── styles/              # Global stylesheet and shared preview styles
+│   ├── styles/              # Tailwind entry and theme tokens; preview styles shared with HTML export
 │   └── types/               # Shared types and ambient module declarations
 ├── packages/
 │   └── openmarkdown-mcp/    # MCP server + local WebSocket bridge for coding agents (npm workspace)
