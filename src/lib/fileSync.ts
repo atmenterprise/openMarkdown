@@ -147,23 +147,30 @@ export async function pickFiles(): Promise<OpenedFile[] | null> {
   }
 }
 
+export type DroppedItems = { files: OpenedFile[]; folders: FileSystemDirectoryHandle[] };
+
 /**
- * Collect dropped files with their handles. Must be called synchronously inside the drop event:
- * the browser empties `dataTransfer.items` once the handler returns.
+ * Collect dropped files with their handles, and dropped folders when the browser exposes them.
+ * Must be called synchronously inside the drop event: the browser empties `dataTransfer.items` once the handler returns.
  */
-export function droppedFiles(data: DataTransfer): Promise<OpenedFile[]> {
+export function droppedFiles(data: DataTransfer): Promise<DroppedItems> {
   const items = Array.from(data.items).filter(item => item.kind === 'file');
   if (!items.length || !items.every(item => item.getAsFileSystemHandle)) {
-    return Promise.resolve(Array.from(data.files, file => ({ file })));
+    return Promise.resolve({ files: Array.from(data.files, file => ({ file })), folders: [] });
   }
   const pending = items.map(item => ({ file: item.getAsFile(), handle: item.getAsFileSystemHandle!() }));
+  const folders: FileSystemDirectoryHandle[] = [];
   return Promise.all(pending.map(async ({ file, handle }) => {
     const entry = await handle.catch(() => null);
+    if (entry?.kind === 'directory') {
+      folders.push(entry as FileSystemDirectoryHandle);
+      return null;
+    }
     if (entry?.kind === 'file') {
       const handle = entry as FileSystemFileHandle;
       const opened = await handle.getFile().then(read => ({ file: read, handle }), () => null);
       if (opened) return opened;
     }
     return file && { file };
-  })).then(files => files.filter((item): item is OpenedFile => Boolean(item)));
+  })).then(files => ({ files: files.filter((item): item is OpenedFile => Boolean(item)), folders }));
 }

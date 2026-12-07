@@ -4,13 +4,14 @@ import remarkGfm from 'remark-gfm';
 import { ToggleGroup } from 'radix-ui';
 import {
   AArrowDown, AArrowUp, BookOpenText, Check, ChevronDown, CircleAlert, Code, Columns2, Download, Eye, FileCode, FileDown, FileText,
-  FileType, HardDrive, Maximize2, Menu, Minimize2, Moon, PanelLeftOpen, Plus, Save, Settings2, Share2, Sun, Text, Upload, X,
+  FileType, FolderPlus, HardDrive, Maximize2, Menu, Minimize2, Moon, PanelLeftOpen, Plus, Save, Settings2, Share2, Sun, Text, Upload, X,
 } from 'lucide-react';
 import AgentBridgeDialog from '../components/AgentBridgeDialog';
 import DocumentSidebar from '../components/DocumentSidebar';
 import LegalDialog from '../components/LegalDialog';
 import MarkdownEditor from '../components/MarkdownEditor';
 import ShareDialog from '../components/ShareDialog';
+import SidebarResizer from '../components/SidebarResizer';
 import Button from '../components/ui/Button';
 import { Dialog, SheetContent, SheetTitle } from '../components/ui/Dialog';
 import {
@@ -20,17 +21,20 @@ import {
 import { Tooltip, TooltipProvider } from '../components/ui/Tooltip';
 import { welcomeMarkdown } from '../content/welcome';
 import { useAgentBridge } from '../hooks/useAgentBridge';
+import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { cn } from '../lib/cn';
 import { exportDocument, exportFilename, exportFormats } from '../lib/export';
 import { listenForFileLaunches } from '../lib/fileLaunch';
 import { findHeading, listHeadings, normalizeHeading } from '../lib/markdownOutline';
 import { createFileLink, droppedFiles, pickFiles, readExternalChange, watchFile, writeLinkedFile } from '../lib/fileSync';
+import { pickFolder, readDirectory, treeFromFiles } from '../lib/folderTree';
 import { readStored, storageKeys, writeStored } from '../lib/storage';
 import type { LucideIcon } from 'lucide-react';
 import type { LegalSection } from '../components/LegalDialog';
 import type { MarkdownEditorHandle } from '../components/MarkdownEditor';
 import type { ExportFormat } from '../lib/export';
 import type { FileLink, OpenedFile } from '../lib/fileSync';
+import type { FolderFile, FolderTree } from '../lib/folderTree';
 import type { SharedDocument } from '../lib/shareLink';
 import type { LayoutMode, MarkdownTab, ThemeMode } from '../types';
 
@@ -60,6 +64,35 @@ const themes: { mode: ThemeMode; label: string; icon: LucideIcon }[] = [
 ];
 const formatIcons: Record<ExportFormat, LucideIcon> = { md: FileText, txt: Text, pdf: FileDown, docx: FileType, html: FileCode };
 const defaultTabs: MarkdownTab[] = [{ id: 'welcome', name: 'Welcome.md', content: welcomeMarkdown, isDirty: false }];
+const maxImportBytes = 2 * 1024 * 1024;
+const sidebarWidths = { min: 220, max: 480, default: 272 };
+
+/** A folder open in the sidebar, with its view state. Lives for this visit only: its handles cannot go into localStorage. */
+type OpenFolder = {
+  id: string;
+  tree: FolderTree;
+  /** False when the user collapsed the folder's whole section. */
+  open: boolean;
+  /** Sub-folder paths the user expanded. */
+  expanded: ReadonlySet<string>;
+  /** Tabs opened from this folder, keyed by file path, so clicking the file again reuses its tab. */
+  tabs: Record<string, string>;
+};
+const withoutTab = (folder: OpenFolder, tabId: string): OpenFolder => Object.values(folder.tabs).includes(tabId)
+  ? { ...folder, tabs: Object.fromEntries(Object.entries(folder.tabs).filter(([, id]) => id !== tabId)) }
+  : folder;
+function toggled(set: ReadonlySet<string>, value: string) {
+  const next = new Set(set);
+  if (!next.delete(value)) next.add(value);
+  return next;
+}
+
+/** Read a picked or dropped file into a new tab, linked to the file on disk when there is a handle. */
+async function readTab({ file, handle }: OpenedFile) {
+  const content = await file.text();
+  const tab: MarkdownTab = { id: crypto.randomUUID(), name: file.name, content, isDirty: false };
+  return { tab, link: handle && createFileLink(handle, file.lastModified, content) };
+}
 
 export default function Workspace() {
   const [tabs, setTabs] = useState<MarkdownTab[]>(() => {
@@ -94,12 +127,21 @@ export default function Workspace() {
   const [diskStatus, setDiskStatus] = useState<{ id: string; message: string } | null>(null);
   const [savingToDisk, setSavingToDisk] = useState(false);
   const [agentDialog, setAgentDialog] = useState(false);
+  const [folders, setFolders] = useState<OpenFolder[]>([]);
+  const [documentsOpen, setDocumentsOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = Number(readStored(storageKeys.sidebarWidth));
+    return saved ? Math.max(sidebarWidths.min, Math.min(sidebarWidths.max, saved)) : sidebarWidths.default;
+  });
+  const install = useInstallPrompt();
+  const foldersRef = useRef(folders);
   const editor = useRef<MarkdownEditorHandle>(null);
   const tabsRef = useRef(tabs);
   const activeIdRef = useRef(activeId);
   const preview = useRef<HTMLElement>(null);
   const fullScreenButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const active = tabs.find(t => t.id === activeId) || tabs[0];
   const words = active?.content.trim().split(/\s+/).filter(Boolean).length || 0;
@@ -110,6 +152,7 @@ export default function Workspace() {
     tabsRef.current = tabs;
     activeIdRef.current = active?.id ?? '';
     activeLinkRef.current = activeLink;
+    foldersRef.current = folders;
   });
 
   const downloadUrl = notice?.download?.url;
@@ -123,6 +166,7 @@ export default function Workspace() {
   useEffect(() => { writeStored(storageKeys.theme, theme); document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { writeStored(storageKeys.fontSize, String(fontSize)); }, [fontSize]);
   useEffect(() => { writeStored(storageKeys.sidebar, sidebarOpen ? 'open' : 'collapsed'); }, [sidebarOpen]);
+  useEffect(() => { writeStored(storageKeys.sidebarWidth, String(sidebarWidth)); }, [sidebarWidth]);
   const linkedIds = useMemo(() => new Set(Object.keys(links)), [links]);
 
   useEffect(() => {
@@ -175,6 +219,7 @@ export default function Workspace() {
     setTabs(next);
     setLinks(prev => without(prev, id));
     setConflicts(prev => without(prev, id));
+    setFolders(prev => prev.map(folder => withoutTab(folder, id)));
     if (active?.id === id) setActiveId(next[Math.max(0, tabs.findIndex(t => t.id === id) - 1)]?.id || '');
   };
   const rename = (id: string, name: string) => {
@@ -183,12 +228,8 @@ export default function Workspace() {
   };
   const importFiles = useCallback(async (selected: OpenedFile[], fromFileManager = false, unavailable = 0) => {
     setImporting(true);
-    const valid = selected.filter(({ file }) => /\.(md|markdown|txt)$/i.test(file.name) && file.size <= 2 * 1024 * 1024);
-    const results = await Promise.allSettled(valid.map(async ({ file, handle }) => {
-      const content = await file.text();
-      const tab: MarkdownTab = { id: crypto.randomUUID(), name: file.name, content, isDirty: false };
-      return { tab, link: handle && createFileLink(handle, file.lastModified, content) };
-    }));
+    const valid = selected.filter(({ file }) => /\.(md|markdown|txt)$/i.test(file.name) && file.size <= maxImportBytes);
+    const results = await Promise.allSettled(valid.map(readTab));
     const opened = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
     const imported = opened.map(({ tab }) => tab);
     const linked = opened.flatMap(({ tab, link }) => link ? [[tab.id, link] as const] : []);
@@ -214,6 +255,80 @@ export default function Workspace() {
       else if (picked.length) await importFiles(picked);
     } catch {
       input.current?.click();
+    }
+  };
+
+  const updateFolder = useCallback((id: string, change: (folder: OpenFolder) => OpenFolder) => {
+    setFolders(prev => prev.map(folder => folder.id === id ? change(folder) : folder));
+  }, []);
+  const addFolder = useCallback((tree: FolderTree) => {
+    setFolders(prev => [...prev, { id: crypto.randomUUID(), tree, open: true, expanded: new Set(), tabs: {} }]);
+    setSidebarOpen(true);
+    if (tree.truncated) setNotice({ message: `${tree.root.name} is very large, so only its first files are listed.` });
+  }, []);
+  const loadFolder = useCallback(async (handle: FileSystemDirectoryHandle) => {
+    // Opening a folder that is already listed just brings its section back into view.
+    for (const open of foldersRef.current) {
+      if (open.tree.handle && await open.tree.handle.isSameEntry(handle).catch(() => false)) {
+        updateFolder(open.id, folder => ({ ...folder, open: true }));
+        setSidebarOpen(true);
+        setNotice({ message: `${handle.name} is already open in the sidebar.` });
+        return;
+      }
+    }
+    setImporting(true);
+    try {
+      addFolder(await readDirectory(handle));
+    } catch {
+      setNotice({ message: `Could not read the folder ${handle.name}. Check that the browser may access it, then try again.` });
+    } finally {
+      setImporting(false);
+    }
+  }, [addFolder, updateFolder]);
+  const loadFolders = useCallback(async (handles: FileSystemDirectoryHandle[]) => {
+    // One at a time, so a folder dropped twice is still recognised as already open.
+    for (const handle of handles) await loadFolder(handle);
+  }, [loadFolder]);
+  const openFolder = async () => {
+    try {
+      const handle = await pickFolder();
+      if (handle === null) folderInput.current?.click();
+      else if (handle) await loadFolder(handle);
+    } catch {
+      folderInput.current?.click();
+    }
+  };
+  /** Re-read a folder to pick up files added, renamed or removed on disk. Expanded folders and open tabs are kept. */
+  const refreshFolder = async (id: string) => {
+    const folder = foldersRef.current.find(item => item.id === id);
+    if (!folder?.tree.handle) return;
+    try {
+      const tree = await readDirectory(folder.tree.handle);
+      updateFolder(id, current => ({ ...current, tree }));
+    } catch {
+      setNotice({ message: `Could not reload ${folder.tree.root.name}. It may have been moved or deleted.` });
+    }
+  };
+  const openFolderFile = async (folderId: string, entry: FolderFile) => {
+    const existing = foldersRef.current.find(folder => folder.id === folderId)?.tabs[entry.path];
+    if (existing && tabs.some(tab => tab.id === existing)) {
+      setActiveId(existing);
+      return;
+    }
+    try {
+      const file = entry.handle ? await entry.handle.getFile() : entry.file;
+      if (!file) throw new Error('No file');
+      if (file.size > maxImportBytes) {
+        setNotice({ message: `${entry.name} is larger than 2 MB, so it cannot be opened.` });
+        return;
+      }
+      const { tab, link } = await readTab({ file, handle: entry.handle });
+      if (link) setLinks(prev => ({ ...prev, [tab.id]: link }));
+      setTabs(prev => [...prev, tab]);
+      updateFolder(folderId, folder => ({ ...folder, tabs: { ...folder.tabs, [entry.path]: tab.id } }));
+      setActiveId(tab.id);
+    } catch {
+      setNotice({ message: `Could not open ${entry.name}. It may have been moved or deleted; reload the folder and try again.` });
     }
   };
 
@@ -413,12 +528,31 @@ export default function Workspace() {
     }
   };
 
-  const sidebarProps = {
-    tabs, activeId: active?.id, linkedIds, importing, bridgeStatus: bridge.status,
-    onRename: setRenaming, onClose: close,
-  };
   // In the small-screen drawer, close it before switching documents or opening a dialog.
   const fromDrawer = <A extends unknown[]>(action: (...args: A) => void) => (...args: A) => { setMobileNav(false); action(...args); };
+  const dirtyIds = new Set(tabs.filter(tab => tab.isDirty).map(tab => tab.id));
+  const folderSections = (inDrawer: boolean) => folders.map(folder => {
+    const opened = Object.entries(folder.tabs);
+    return {
+      id: folder.id, tree: folder.tree, open: folder.open, expanded: folder.expanded,
+      activePath: opened.find(([, id]) => id === active?.id)?.[0],
+      dirtyPaths: new Set(opened.filter(([, id]) => dirtyIds.has(id)).map(([path]) => path)),
+      onToggleOpen: () => updateFolder(folder.id, current => ({ ...current, open: !current.open })),
+      onToggle: (path: string) => updateFolder(folder.id, current => ({ ...current, expanded: toggled(current.expanded, path) })),
+      onCollapseAll: () => updateFolder(folder.id, current => ({ ...current, expanded: new Set() })),
+      onOpenFile: (entry: FolderFile) => {
+        if (inDrawer) setMobileNav(false);
+        void openFolderFile(folder.id, entry);
+      },
+      onRefresh: folder.tree.handle ? () => void refreshFolder(folder.id) : undefined,
+      onClose: () => setFolders(prev => prev.filter(item => item.id !== folder.id)),
+    };
+  });
+  const sidebarProps = {
+    tabs, activeId: active?.id, linkedIds, importing, bridgeStatus: bridge.status,
+    documentsOpen, onToggleDocuments: () => setDocumentsOpen(open => !open),
+    onRename: setRenaming, onClose: close,
+  };
   const statusLabel = diskBadge ?? (saveFailed ? 'Not saved' : 'Saved in browser');
   const statusWarns = (saveFailed && !diskBadge) || diskBadge === 'Unsaved changes';
 
@@ -427,17 +561,23 @@ export default function Workspace() {
       onDragEnter={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) { dragDepth.current++; setDragging(true); } }}
       onDragOver={e => e.preventDefault()}
       onDragLeave={e => { e.preventDefault(); if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
-      onDrop={e => { e.preventDefault(); dragDepth.current = 0; setDragging(false); if (e.dataTransfer.files.length) void droppedFiles(e.dataTransfer).then(files => importFiles(files)); }}>
+      onDrop={e => { e.preventDefault(); dragDepth.current = 0; setDragging(false); if (e.dataTransfer.files.length) void droppedFiles(e.dataTransfer).then(({ files, folders }) => { if (folders.length) void loadFolders(folders); if (files.length || !folders.length) void importFiles(files); }); }}>
       <input ref={input} type="file" multiple accept=".md,.markdown,.txt" hidden onChange={e => { if (e.target.files?.length) void importFiles(Array.from(e.target.files, file => ({ file }))); e.target.value = ''; }}/>
+      {/* Fallback for browsers without showDirectoryPicker. React has no typed prop for webkitdirectory, so set it on mount. */}
+      <input ref={element => { element?.setAttribute('webkitdirectory', ''); folderInput.current = element; }} type="file" multiple hidden
+        onChange={e => { const tree = treeFromFiles(Array.from(e.target.files ?? [])); if (tree) addFolder(tree); e.target.value = ''; }}/>
 
-      <aside className={cn('hidden w-64 shrink-0 border-r border-border bg-sidebar md:block', (!sidebarOpen || fullScreen) && 'md:hidden')} aria-label="Sidebar">
+      <aside className={cn('relative hidden shrink-0 border-r border-border bg-sidebar md:block', (!sidebarOpen || fullScreen) && 'md:hidden')} style={{ width: sidebarWidth }} aria-label="Sidebar">
         <DocumentSidebar {...sidebarProps} onSelect={setActiveId} onCreate={create} onOpenFiles={() => void openFiles()}
+          onOpenFolder={() => void openFolder()} folders={folderSections(false)} onInstall={install}
           onAgentBridge={() => setAgentDialog(true)} onLegal={setLegalSection} onCollapse={() => setSidebarOpen(false)}/>
+        <SidebarResizer width={sidebarWidth} min={sidebarWidths.min} max={sidebarWidths.max} defaultWidth={sidebarWidths.default} onResize={setSidebarWidth}/>
       </aside>
       <Dialog open={mobileNav} onOpenChange={setMobileNav}>
         <SheetContent aria-describedby={undefined}>
           <SheetTitle className="sr-only">Documents</SheetTitle>
           <DocumentSidebar {...sidebarProps} onSelect={fromDrawer(setActiveId)} onCreate={fromDrawer(create)} onOpenFiles={fromDrawer(() => void openFiles())}
+            onOpenFolder={fromDrawer(() => void openFolder())} folders={folderSections(true)} onInstall={install && fromDrawer(install)}
             onAgentBridge={fromDrawer(() => setAgentDialog(true))} onLegal={fromDrawer(setLegalSection)}/>
         </SheetContent>
       </Dialog>
@@ -476,6 +616,9 @@ export default function Workspace() {
           </ToggleGroup.Root>}
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            {!fullScreen && <Tooltip label="Open folder">
+              <Button variant="subtle" size="icon" className="max-sm:hidden" disabled={importing} aria-label="Open folder" onClick={() => void openFolder()}><FolderPlus aria-hidden="true"/></Button>
+            </Tooltip>}
             {activeLink && <Tooltip label={`Save to disk (${saveShortcut})`}>
               <Button disabled={savingToDisk} aria-label={`Save ${active?.name} to disk`} onClick={() => void saveToDisk()} className="max-sm:size-8 max-sm:px-0">
                 <Save aria-hidden="true"/><span className="max-sm:hidden">{savingToDisk ? 'Saving…' : 'Save'}</span>
@@ -555,9 +698,10 @@ export default function Workspace() {
         </div> : <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <span className="mb-2 grid size-12 place-items-center rounded-xl border border-border bg-bg text-muted shadow-sm"><FileText className="size-5" aria-hidden="true"/></span>
           <h2 className="text-xl font-semibold tracking-tight">A fresh start awaits</h2>
-          <p className="max-w-sm text-sm text-muted">Create a document or upload your Markdown files. You can also drop files anywhere in this window.</p>
+          <p className="max-w-sm text-sm text-muted">Create a document, upload Markdown files or open a folder. You can also drop files and folders anywhere in this window.</p>
           <div className="mt-3 flex gap-2">
             <Button onClick={() => void openFiles()}><Upload aria-hidden="true"/>Upload files</Button>
+            <Button disabled={importing} onClick={() => void openFolder()}><FolderPlus aria-hidden="true"/>Open folder</Button>
             <Button variant="primary" onClick={create}><Plus aria-hidden="true"/>New document</Button>
           </div>
         </div>}
@@ -588,7 +732,7 @@ export default function Workspace() {
         <div className="text-center">
           <span className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-accent text-zinc-900 shadow-soft"><Upload className="size-6" aria-hidden="true"/></span>
           <h2 className="text-xl font-semibold tracking-tight">Drop to open</h2>
-          <p className="mt-1 text-sm text-muted">Your Markdown files open as new documents, side by side.</p>
+          <p className="mt-1 text-sm text-muted">Your Markdown files open as new documents, side by side. Drop a folder to browse it.</p>
           <p className="mt-3 text-xs text-muted">.md, .markdown, .txt · up to 2 MB per file</p>
         </div>
       </div>}

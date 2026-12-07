@@ -7,6 +7,8 @@ export const storageKeys = {
   fontSize: 'openmarkdown_font_size',
   /** 'collapsed' when the user hid the document sidebar on a wide screen. */
   sidebar: 'openmarkdown_sidebar',
+  /** Sidebar width in pixels on wide screens, set by dragging its edge. */
+  sidebarWidth: 'openmarkdown_sidebar_width',
   /** Port of the local openmarkdown-mcp bridge; empty when the user has not turned it on. */
   agentBridge: 'openmarkdown_agent_bridge',
 } as const;
