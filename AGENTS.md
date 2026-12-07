@@ -38,11 +38,13 @@ src/
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
     DocumentSidebar.tsx     Workspace sidebar: action row, one scroll area of sections (open documents, then
-                            each open folder), and one "Settings & About" menu at the bottom (agent bridge,
-                            install, desktop setup, support, privacy and legal, Apps That Matter).
+                            each open folder), then an always-visible "Support the project" button and one
+                            "Settings & About" menu at the bottom (agent bridge, install, desktop setup,
+                            privacy and legal, Apps That Matter, subscribe).
     SidebarSection.tsx      Collapsible sidebar section with a sticky header and hover actions.
     FolderBrowser.tsx       One open folder as a SidebarSection holding its tree; only Markdown is clickable.
     SidebarResizer.tsx      Drag/keyboard handle that sets the sidebar width.
+    SubscribeDialog.tsx     Apps That Matter product-updates signup (same list as appsthatmatter.uk).
     ui/                     shadcn/ui-style wrappers around Radix primitives (Button, Dialog,
                             DropdownMenu, Tooltip). These may export several named parts.
   hooks/            React hooks that wrap lib/ services (useAgentBridge) or browser events (useInstallPrompt).
@@ -56,6 +58,7 @@ src/
     markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
     siteRoutes.ts     Route hashes and shared labels.
+    subscription.ts   Product-updates signup: Formspree endpoint, Substack link, submitSubscription().
     cn.ts             `cn()`: merges Tailwind class names (clsx + tailwind-merge).
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
   content/          Static copy (e.g. welcome document).
@@ -74,7 +77,8 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 
 1. **Client-only and private.** Do not add network calls that carry document content,
    analytics, or third-party scripts. The one exception is the opt-in agent bridge, which
-   talks only to `ws://127.0.0.1` (see rule 9). Sharing works by putting the document into the URL
+   talks only to `ws://127.0.0.1` (see rule 9), and the opt-in "Subscribe for updates" form
+   (`lib/subscription.ts`), which posts only what the user types into it to the Apps That Matter list. Sharing works by putting the document into the URL
    fragment (`#share=v1.…`), which browsers never send to the server.
 2. **Hash routing.** The site is served from a sub-path on GitHub Pages (`base: './'` in
    `vite.config.ts`). Add routes as hash constants in `lib/siteRoutes.ts` and branch on them in
