@@ -37,15 +37,21 @@ src/
     SharedDocumentView.tsx  Read-only view for #share=… links.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
-    DocumentSidebar.tsx     Workspace sidebar (documents, upload, agent bridge, legal links).
+    DocumentSidebar.tsx     Workspace sidebar: action row, one scroll area of sections (open documents, then
+                            each open folder), and one "Settings & About" menu at the bottom (agent bridge,
+                            install, desktop setup, support, privacy and legal, Apps That Matter).
+    SidebarSection.tsx      Collapsible sidebar section with a sticky header and hover actions.
+    FolderBrowser.tsx       One open folder as a SidebarSection holding its tree; only Markdown is clickable.
+    SidebarResizer.tsx      Drag/keyboard handle that sets the sidebar width.
     ui/                     shadcn/ui-style wrappers around Radix primitives (Button, Dialog,
                             DropdownMenu, Tooltip). These may export several named parts.
-  hooks/            React hooks that wrap lib/ services (useAgentBridge).
+  hooks/            React hooks that wrap lib/ services (useAgentBridge) or browser events (useInstallPrompt).
   lib/              Framework-free TypeScript. No React imports here.
     storage.ts        localStorage access + `storageKeys` (the only place keys live).
     shareLink.ts      gzip + base64url share links in the URL fragment.
     fileLaunch.ts     PWA File Handling (launchQueue) bridge; keeps file handles.
     fileSync.ts       Live sync with files on disk: polling, write lock, open/drop with handles.
+    folderTree.ts     Folder trees from a directory handle or `<input webkitdirectory>`; folder picker.
     agentBridge.ts    WebSocket client for openmarkdown-mcp (opt-in, backoff, request handling).
     markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
@@ -98,6 +104,9 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    - Apply disk text with `MarkdownEditorHandle.replaceFromOutside`, which keeps caret, scroll
      and undo. Setting `value` directly loses the undo history.
    - A `.md` download must not clear `isDirty` on a linked tab.
+   - Open folders (`OpenFolder[]` in `Workspace`, each wrapping a `FolderTree`) are in memory only, like
+     file links. Only `.md`/`.markdown` files in them can be opened; files with a handle open as linked
+     tabs, so the rules above apply to them. Opening a folder that is already open (`isSameEntry`) reuses it.
 9. **Agent bridge (MCP).** `packages/openmarkdown-mcp` exposes MCP tools over stdio and
    relays them over `ws://127.0.0.1:<port>` to the tab the user focused most recently.
    - Never connect without opt-in: either the stored `storageKeys.agentBridge` port or a

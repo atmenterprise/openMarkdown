@@ -18,8 +18,18 @@ interface OpenFilePickerOptions {
   types?: { description?: string; accept: Record<string, string[]> }[];
 }
 
+interface DirectoryPickerOptions {
+  id?: string;
+  mode?: FileSystemPermissionMode;
+}
+
+interface FileSystemDirectoryHandle {
+  values(): AsyncIterableIterator<FileSystemFileHandle | FileSystemDirectoryHandle>;
+}
+
 interface Window {
   showOpenFilePicker?(options?: OpenFilePickerOptions): Promise<FileSystemFileHandle[]>;
+  showDirectoryPicker?(options?: DirectoryPickerOptions): Promise<FileSystemDirectoryHandle>;
   launchQueue?: { setConsumer(consumer: (launch: { files?: readonly FileSystemHandle[] }) => void): void };
 }
 
