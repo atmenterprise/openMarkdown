@@ -9,6 +9,7 @@ import {
 import AgentBridgeDialog from '../components/AgentBridgeDialog';
 import DocumentSidebar from '../components/DocumentSidebar';
 import LegalDialog from '../components/LegalDialog';
+import SubscribeDialog from '../components/SubscribeDialog';
 import MarkdownEditor from '../components/MarkdownEditor';
 import ShareDialog from '../components/ShareDialog';
 import SidebarResizer from '../components/SidebarResizer';
@@ -127,6 +128,7 @@ export default function Workspace() {
   const [diskStatus, setDiskStatus] = useState<{ id: string; message: string } | null>(null);
   const [savingToDisk, setSavingToDisk] = useState(false);
   const [agentDialog, setAgentDialog] = useState(false);
+  const [subscribeDialog, setSubscribeDialog] = useState(false);
   const [folders, setFolders] = useState<OpenFolder[]>([]);
   const [documentsOpen, setDocumentsOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -604,7 +606,7 @@ export default function Workspace() {
       <aside className={cn('relative hidden shrink-0 border-r border-border bg-sidebar md:block', (!sidebarOpen || fullScreen) && 'md:hidden')} style={{ width: sidebarWidth }} aria-label="Sidebar">
         <DocumentSidebar {...sidebarProps} onSelect={setActiveId} onCreate={create} onOpenFiles={() => void openFiles()}
           onOpenFolder={() => void openFolder()} folders={folderSections(false)} onInstall={install}
-          onAgentBridge={() => setAgentDialog(true)} onLegal={setLegalSection} onCollapse={() => setSidebarOpen(false)}/>
+          onAgentBridge={() => setAgentDialog(true)} onLegal={setLegalSection} onSubscribe={() => setSubscribeDialog(true)} onCollapse={() => setSidebarOpen(false)}/>
         <SidebarResizer width={sidebarWidth} min={sidebarWidths.min} max={sidebarWidths.max} defaultWidth={sidebarWidths.default} onResize={setSidebarWidth}/>
       </aside>
       <Dialog open={mobileNav} onOpenChange={setMobileNav}>
@@ -612,7 +614,7 @@ export default function Workspace() {
           <SheetTitle className="sr-only">Documents</SheetTitle>
           <DocumentSidebar {...sidebarProps} onSelect={fromDrawer(setActiveId)} onCreate={fromDrawer(create)} onOpenFiles={fromDrawer(() => void openFiles())}
             onOpenFolder={fromDrawer(() => void openFolder())} folders={folderSections(true)} onInstall={install && fromDrawer(install)}
-            onAgentBridge={fromDrawer(() => setAgentDialog(true))} onLegal={fromDrawer(setLegalSection)}/>
+            onAgentBridge={fromDrawer(() => setAgentDialog(true))} onLegal={fromDrawer(setLegalSection)} onSubscribe={fromDrawer(() => setSubscribeDialog(true))}/>
         </SheetContent>
       </Dialog>
 
@@ -761,6 +763,7 @@ export default function Workspace() {
         <Button variant="subtle" size="icon" className="size-7" aria-label="Dismiss notification" onClick={() => setNotice(null)}><X aria-hidden="true"/></Button>
       </div>}
       <LegalDialog section={legalSection} onClose={() => setLegalSection(null)}/>
+      <SubscribeDialog open={subscribeDialog} onClose={() => setSubscribeDialog(false)}/>
       <AgentBridgeDialog open={agentDialog} status={bridge.status} port={bridge.port} onEnable={bridge.enable} onDisable={bridge.disable} onClose={() => setAgentDialog(false)}/>
       {dragging && <div className="pointer-events-none fixed inset-3 z-[60] grid place-items-center rounded-2xl border-2 border-dashed border-accent-ink/50 bg-bg/85 backdrop-blur-sm animate-fade-in">
         <div className="text-center">

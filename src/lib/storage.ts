@@ -11,6 +11,8 @@ export const storageKeys = {
   sidebarWidth: 'openmarkdown_sidebar_width',
   /** Port of the local openmarkdown-mcp bridge; empty when the user has not turned it on. */
   agentBridge: 'openmarkdown_agent_bridge',
+  /** '1' once the user has subscribed to Apps That Matter product updates from this browser. */
+  subscribed: 'openmarkdown_subscribed',
 } as const;
 
 /** Read persistent settings, falling back to documents from an older session. */

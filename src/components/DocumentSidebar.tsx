@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, Bot, Building2, ChevronsUpDown, Coffee, Files, FileText, FolderPlus, HardDrive, LockKeyhole, Monitor, MonitorDown, PanelLeftClose,
+  ArrowUpRight, Bot, Building2, ChevronsUpDown, Coffee, Files, FileText, FolderPlus, HardDrive, LockKeyhole, Mail, Monitor, MonitorDown, PanelLeftClose,
   Plus, Scale, Settings, ShieldCheck, Upload, X,
 } from 'lucide-react';
 import Brand from './Brand';
@@ -9,7 +9,7 @@ import Button from './ui/Button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/DropdownMenu';
 import { Tooltip } from './ui/Tooltip';
 import { cn } from '../lib/cn';
-import { desktopSetupLabel, localFilesHash } from '../lib/siteRoutes';
+import { desktopSetupLabel, localFilesHash, supportLabel, supportUrl } from '../lib/siteRoutes';
 import type { ComponentProps } from 'react';
 import type { LegalSection } from './LegalDialog';
 import type { BridgeStatus } from '../lib/agentBridge';
@@ -33,6 +33,7 @@ type Props = {
   onOpenFolder: () => void;
   onAgentBridge: () => void;
   onLegal: (section: LegalSection) => void;
+  onSubscribe: () => void;
   /** Present when the browser offers to install the app. */
   onInstall?: () => void;
   /** Hides the sidebar on wide screens; absent in the small-screen drawer, which closes itself. */
@@ -48,12 +49,12 @@ const bridgeBadge: Record<BridgeStatus, { label: string; dot: string } | null> =
 
 /**
  * Three fixed bands around one scrolling list: actions on top, then every open section (documents and
- * each folder) in a single scroll area with sticky headers, then one Settings & About menu at the bottom. Sections
+ * each folder) in a single scroll area with sticky headers, then the support button and one Settings & About menu at the bottom. Sections
  * collapse independently, so many folders still fit.
  */
 export default function DocumentSidebar({
   tabs, activeId, linkedIds, importing, bridgeStatus, documentsOpen, onToggleDocuments, folders,
-  onSelect, onRename, onClose, onCreate, onOpenFiles, onOpenFolder, onAgentBridge, onLegal, onInstall, onCollapse,
+  onSelect, onRename, onClose, onCreate, onOpenFiles, onOpenFolder, onAgentBridge, onLegal, onSubscribe, onInstall, onCollapse,
 }: Props) {
   const badge = bridgeBadge[bridgeStatus];
   const empty = !tabs.length && !folders.length;
@@ -118,7 +119,13 @@ export default function DocumentSidebar({
     </div>
 
     {/* Everything about the app rather than the documents lives behind one button, so the lists above get the room. */}
-    <div className="shrink-0 border-t border-border p-2">
+    <div className="flex shrink-0 flex-col gap-1.5 border-t border-border p-2">
+      {/* Kept out of the menu and in the accent colour so it is always in view. */}
+      <Button asChild variant="accent" className="w-full justify-start">
+        <a href={supportUrl} target="_blank" rel="noreferrer">
+          <Coffee aria-hidden="true"/>{supportLabel}<ArrowUpRight className="ml-auto opacity-70" aria-hidden="true"/>
+        </a>
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="nav" size="nav" className="data-[state=open]:bg-hover data-[state=open]:text-ink">
@@ -144,11 +151,6 @@ export default function DocumentSidebar({
           <DropdownMenuLabel>App</DropdownMenuLabel>
           {onInstall && <DropdownMenuItem onSelect={onInstall}><MonitorDown aria-hidden="true"/>Install app</DropdownMenuItem>}
           <DropdownMenuItem asChild><a href={'./' + localFilesHash}><Monitor aria-hidden="true"/>{desktopSetupLabel}</a></DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href="https://buymeacoffee.com/atmenterpr4" target="_blank" rel="noreferrer">
-              <Coffee aria-hidden="true"/>Support the project<ArrowUpRight className="ml-auto" aria-hidden="true"/>
-            </a>
-          </DropdownMenuItem>
 
           <DropdownMenuSeparator/>
           <DropdownMenuLabel>Privacy &amp; legal</DropdownMenuLabel>
@@ -168,6 +170,7 @@ export default function DocumentSidebar({
               <ArrowUpRight className="ml-auto" aria-hidden="true"/>
             </a>
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSubscribe}><Mail aria-hidden="true"/>Subscribe for updates</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

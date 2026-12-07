@@ -23,6 +23,7 @@
 - **Coding-agent bridge (MCP)**: Claude Code, Codex CLI, Cursor and other MCP clients can read the open document and your selection, rewrite the selection as an undoable edit, scroll to a heading, and open new documents. Edits stay unsaved so you can review them first. This goes through the local [`@appsthatmatter/openmarkdown-mcp`](packages/openmarkdown-mcp) server, which you turn on under **Settings & About → Agent bridge** at the bottom of the sidebar.
 - **Installable app**: Install openMarkdown as a desktop app (PWA) and open Markdown files straight from your file manager.
 - **Privacy first**: Everything runs client-side. Your drafts and files are processed in your browser and never sent to our servers.
+- **Product updates**: Subscribe to Apps That Matter updates or the Substack newsletter from **Settings & About → Subscribe for updates**. Only the email and details you type into the form are sent, never your documents.
 
 ### Keyboard shortcuts
 
