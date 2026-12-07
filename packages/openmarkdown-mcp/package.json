@@ -1,6 +1,6 @@
 {
   "name": "@appsthatmatter/openmarkdown-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server that lets Claude Code, Codex CLI and other agents read, edit and navigate the document open in openMarkdown.",
   "keywords": [
     "mcp",
