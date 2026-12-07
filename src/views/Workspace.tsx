@@ -26,7 +26,7 @@ import { cn } from '../lib/cn';
 import { exportDocument, exportFilename, exportFormats } from '../lib/export';
 import { listenForFileLaunches } from '../lib/fileLaunch';
 import { findHeading, listHeadings, normalizeHeading } from '../lib/markdownOutline';
-import { createFileLink, droppedFiles, pickFiles, readExternalChange, watchFile, writeLinkedFile } from '../lib/fileSync';
+import { createFileLink, droppedFiles, findLinkedTab, findUnlinkedCopy, pickFiles, readExternalChange, watchFile, writeLinkedFile } from '../lib/fileSync';
 import { pickFolder, readDirectory, treeFromFiles } from '../lib/folderTree';
 import { readStored, storageKeys, writeStored } from '../lib/storage';
 import type { LucideIcon } from 'lucide-react';
@@ -147,11 +147,13 @@ export default function Workspace() {
   const words = active?.content.trim().split(/\s+/).filter(Boolean).length || 0;
   const activeLink = active ? links[active.id] : undefined;
   const activeLinkRef = useRef(activeLink);
+  const linksRef = useRef(links);
   const diskBadge = !activeLink ? null : diskStatus?.id === active?.id ? diskStatus.message : active?.isDirty ? 'Unsaved changes' : 'Synced with disk';
   useLayoutEffect(() => {
     tabsRef.current = tabs;
     activeIdRef.current = active?.id ?? '';
     activeLinkRef.current = activeLink;
+    linksRef.current = links;
     foldersRef.current = folders;
   });
 
@@ -229,19 +231,43 @@ export default function Workspace() {
   const importFiles = useCallback(async (selected: OpenedFile[], fromFileManager = false, unavailable = 0) => {
     setImporting(true);
     const valid = selected.filter(({ file }) => /\.(md|markdown|txt)$/i.test(file.name) && file.size <= maxImportBytes);
-    const results = await Promise.allSettled(valid.map(readTab));
-    const opened = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-    const imported = opened.map(({ tab }) => tab);
-    const linked = opened.flatMap(({ tab, link }) => link ? [[tab.id, link] as const] : []);
+    // A file that already has a tab is switched to rather than opened twice. Without a handle there is no way to tell.
+    const reopened: string[] = [];
+    const fresh: OpenedFile[] = [];
+    for (const item of valid) {
+      const existing = item.handle && await findLinkedTab(linksRef.current, item.handle);
+      if (existing) reopened.push(existing);
+      else fresh.push(item);
+    }
+    const results = await Promise.allSettled(fresh.map(readTab));
+    const imported: MarkdownTab[] = [];
+    const linked: [string, FileLink][] = [];
+    for (const result of results) {
+      if (result.status !== 'fulfilled') continue;
+      const { tab, link } = result.value;
+      // A copy restored after a reload (or opened without a handle) is reused and linked to the file again.
+      const copy = findUnlinkedCopy([...tabsRef.current, ...imported], { ...linksRef.current, ...Object.fromEntries(linked) }, tab.name, tab.content);
+      const id = copy ?? tab.id;
+      if (copy) reopened.push(copy);
+      else imported.push(tab);
+      if (link) linked.push([id, link]);
+    }
     if (linked.length) setLinks(prev => ({ ...prev, ...Object.fromEntries(linked) }));
-    if (imported.length) {
-      setTabs(prev => [...prev, ...imported]);
-      setActiveId(imported[0].id);
+    if (imported.length) setTabs(prev => [...prev, ...imported]);
+    const focus = imported[0]?.id ?? reopened[0];
+    if (focus) {
+      setActiveId(focus);
       if (fromFileManager) setLayout('preview');
     }
-    const skipped = selected.length - imported.length;
+    const skipped = selected.length - imported.length - reopened.length;
     const action = fromFileManager ? 'opened' : 'imported';
-    setNotice({ message: `${imported.length} ${imported.length === 1 ? 'document' : 'documents'} ${action}.${unavailable ? ` ${unavailable} could not be opened.` : ''}${skipped ? ` ${skipped} skipped. Use .md, .markdown or .txt files up to 2 MB each.` : ''}` });
+    const parts = [
+      imported.length || !reopened.length ? `${imported.length} ${imported.length === 1 ? 'document' : 'documents'} ${action}.` : '',
+      reopened.length ? `${reopened.length === 1 ? `${tabsRef.current.find(tab => tab.id === reopened[0])?.name ?? 'This document'} is` : `${reopened.length} documents are`} already open.` : '',
+      unavailable ? `${unavailable} could not be opened.` : '',
+      skipped ? `${skipped} skipped. Use .md, .markdown or .txt files up to 2 MB each.` : '',
+    ];
+    setNotice({ message: parts.filter(Boolean).join(' ') });
     setImporting(false);
   }, []);
   useEffect(() => {
@@ -316,6 +342,13 @@ export default function Workspace() {
       return;
     }
     try {
+      // The same file may already be open from the file picker, a drop or another open folder.
+      const linkedTab = entry.handle && await findLinkedTab(linksRef.current, entry.handle);
+      if (linkedTab) {
+        updateFolder(folderId, folder => ({ ...folder, tabs: { ...folder.tabs, [entry.path]: linkedTab } }));
+        setActiveId(linkedTab);
+        return;
+      }
       const file = entry.handle ? await entry.handle.getFile() : entry.file;
       if (!file) throw new Error('No file');
       if (file.size > maxImportBytes) {
@@ -323,10 +356,11 @@ export default function Workspace() {
         return;
       }
       const { tab, link } = await readTab({ file, handle: entry.handle });
-      if (link) setLinks(prev => ({ ...prev, [tab.id]: link }));
-      setTabs(prev => [...prev, tab]);
-      updateFolder(folderId, folder => ({ ...folder, tabs: { ...folder.tabs, [entry.path]: tab.id } }));
-      setActiveId(tab.id);
+      const id = findUnlinkedCopy(tabsRef.current, linksRef.current, tab.name, tab.content) ?? tab.id;
+      if (link) setLinks(prev => ({ ...prev, [id]: link }));
+      if (id === tab.id) setTabs(prev => [...prev, tab]);
+      updateFolder(folderId, folder => ({ ...folder, tabs: { ...folder.tabs, [entry.path]: id } }));
+      setActiveId(id);
     } catch {
       setNotice({ message: `Could not open ${entry.name}. It may have been moved or deleted; reload the folder and try again.` });
     }

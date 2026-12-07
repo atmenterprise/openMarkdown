@@ -104,6 +104,8 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    - Apply disk text with `MarkdownEditorHandle.replaceFromOutside`, which keeps caret, scroll
      and undo. Setting `value` directly loses the undo history.
    - A `.md` download must not clear `isDirty` on a linked tab.
+   - A file opened again (picker, drop, "Open with" or a folder) switches to its existing tab: check
+     `findLinkedTab` (`isSameEntry`, not the name) before creating one.
    - Open folders (`OpenFolder[]` in `Workspace`, each wrapping a `FolderTree`) are in memory only, like
      file links. Only `.md`/`.markdown` files in them can be opened; files with a handle open as linked
      tabs, so the rules above apply to them. Opening a folder that is already open (`isSameEntry`) reuses it.

@@ -7,6 +7,8 @@
  * start a short cooldown, so a save is never mistaken for an external change.
  */
 
+import type { MarkdownTab } from '../types';
+
 export const pollInterval = 500;
 export const writeCooldown = 300;
 /** Consecutive failed checks tolerated before the file is treated as gone (atomic saves briefly remove it). */
@@ -26,6 +28,25 @@ export type OpenedFile = { file: File; handle?: FileSystemFileHandle };
 
 export function createFileLink(handle: FileSystemFileHandle, lastModified: number, content: string): FileLink {
   return { handle, lastKnownModified: lastModified, lastKnownContent: content, isWritingToDisk: false, cooldownUntil: 0, writes: 0 };
+}
+
+/**
+ * The id of the tab already linked to the file behind `handle`, if any. Names are not enough:
+ * two folders can each hold a README.md, and two handles to one file are different objects.
+ */
+export async function findLinkedTab(links: Readonly<Record<string, FileLink>>, handle: FileSystemFileHandle) {
+  for (const [id, link] of Object.entries(links)) {
+    if (await link.handle.isSameEntry(handle).catch(() => false)) return id;
+  }
+  return undefined;
+}
+
+/**
+ * The id of an unlinked tab that holds exactly this file: same name, same text. Tabs come back from
+ * storage after a reload but their file links do not, and browsers without handles never link at all.
+ */
+export function findUnlinkedCopy(tabs: readonly MarkdownTab[], links: Readonly<Record<string, FileLink>>, name: string, content: string) {
+  return tabs.find(tab => !links[tab.id] && tab.name === name && tab.content === content)?.id;
 }
 
 function busy(link: FileLink, writes: number, now = Date.now()) {

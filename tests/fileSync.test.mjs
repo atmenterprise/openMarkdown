@@ -127,3 +127,26 @@ test('a briefly missing file (atomic save) is tolerated, a removed one is report
   assert.equal(unavailable, 1);
   stop();
 });
+
+test('findLinkedTab finds the tab already linked to the same file', async () => {
+  const { createFileLink, findLinkedTab } = await sync();
+  const handle = name => ({ name, isSameEntry: async other => other.name === name });
+  const links = { a: createFileLink(handle('a.md'), 1, ''), b: createFileLink(handle('b.md'), 1, '') };
+  assert.equal(await findLinkedTab(links, handle('b.md')), 'b');
+  assert.equal(await findLinkedTab(links, handle('c.md')), undefined);
+  const broken = { x: createFileLink({ isSameEntry: async () => { throw new Error('gone'); } }, 1, '') };
+  assert.equal(await findLinkedTab(broken, handle('a.md')), undefined);
+});
+
+test('findUnlinkedCopy reuses a restored tab only when its name and text match and it has no link', async () => {
+  const { createFileLink, findUnlinkedCopy } = await sync();
+  const tabs = [
+    { id: 'linked', name: 'README.md', content: 'hi', isDirty: false },
+    { id: 'edited', name: 'README.md', content: 'hi there', isDirty: true },
+    { id: 'restored', name: 'README.md', content: 'hi', isDirty: false },
+  ];
+  const links = { linked: createFileLink({}, 1, 'hi') };
+  assert.equal(findUnlinkedCopy(tabs, links, 'README.md', 'hi'), 'restored');
+  assert.equal(findUnlinkedCopy(tabs, links, 'OTHER.md', 'hi'), undefined);
+  assert.equal(findUnlinkedCopy(tabs, links, 'README.md', 'changed'), undefined);
+});
