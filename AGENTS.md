@@ -5,7 +5,8 @@ Read this before changing code. Keep it current when you change the structure or
 
 ## What this project is
 
-A static, client-only Markdown editor and viewer (React 19 + TypeScript + Vite), deployed to
+A static, client-only Markdown editor and viewer (React 19 + TypeScript + Vite, styled with Tailwind
+CSS v4 and Radix UI primitives), deployed to
 GitHub Pages and installable as a PWA. There is **no backend**. Privacy is a product promise:
 document content must never be sent to a server we control.
 
@@ -36,6 +37,9 @@ src/
     SharedDocumentView.tsx  Read-only view for #share=… links.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
+    DocumentSidebar.tsx     Workspace sidebar (documents, upload, agent bridge, legal links).
+    ui/                     shadcn/ui-style wrappers around Radix primitives (Button, Dialog,
+                            DropdownMenu, Tooltip). These may export several named parts.
   hooks/            React hooks that wrap lib/ services (useAgentBridge).
   lib/              Framework-free TypeScript. No React imports here.
     storage.ts        localStorage access + `storageKeys` (the only place keys live).
@@ -46,9 +50,11 @@ src/
     markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
     siteRoutes.ts     Route hashes and shared labels.
+    cn.ts             `cn()`: merges Tailwind class names (clsx + tailwind-merge).
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
   content/          Static copy (e.g. welcome document).
-  styles/           index.css (app + themes), markdownPreview.css (shared with HTML export).
+  styles/           index.css (Tailwind entry, theme tokens), markdownPreview.css (rendered Markdown;
+                    shared with HTML export, so plain CSS with no Tailwind).
   types/            Shared types (index.ts) and ambient `.d.ts` declarations, including the
                     File System Access API members TypeScript lacks.
 tests/              *.test.mjs files run by node:test; helpers/loadModule.mjs loads src/lib modules.
@@ -77,9 +83,11 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    `import()` from `lib/export/index.ts`. Do not import them statically anywhere else.
 6. **Limits are deliberate.** Imports accept `.md`, `.markdown`, `.txt` up to 2 MB; share links
    are capped (`maxDocumentBytes`, `maxLinkLength`). Keep UI copy in sync if you change them.
-7. **Accessibility is required.** Use native elements (`<button>`, `<dialog>`, `<select>`),
-   give icon-only controls an `aria-label`, mark decorative SVGs `aria-hidden`, and open modals
-   with `dialog.showModal()` so focus is trapped and restored (see `LegalDialog`, `ShareDialog`).
+7. **Accessibility is required.** Use native elements or the Radix wrappers in `components/ui`,
+   give icon-only controls an `aria-label` (a `Tooltip` does not name a control), and mark
+   decorative icons `aria-hidden`. Build modals with `Dialog`/`DialogContent` so focus is trapped
+   and restored (see `LegalDialog`, `ShareDialog`). Radix triggers set `data-state` on their child,
+   so style a control wrapped in a `Tooltip` from React state, not from its own `data-state`.
 8. **Live file sync.** Tabs opened from a local file (picker, drag-and-drop or "Open with")
    keep a `FileLink` in `Workspace` state, in memory only. Only the active tab's file is polled
    (500 ms while visible, immediately on window focus). Follow these rules:
@@ -103,9 +111,18 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
      bump `protocolVersion` in both for breaking changes.
    - The package never writes to stdout except MCP messages; log with stderr.
    - The server binds only to 127.0.0.1 and checks `Origin` and `Host` on every handshake.
-10. **Styling.** Plain CSS with theme variables (`--bg`, `--ink`, `--accent`, …) switched by
-   `html[data-theme]`. No CSS frameworks or CSS-in-JS. Preview styles that must also appear in
-   HTML exports go in `styles/markdownPreview.css`.
+10. **Styling.** Tailwind CSS v4 utilities in `className`, combined with `cn()`. Colours come from
+   the theme variables (`--bg`, `--ink`, `--muted`, `--border`, `--hover`, `--primary`, `--accent`,
+   …) defined in `styles/index.css` per `html[data-theme]` and exposed as Tailwind colours
+   (`bg-surface`, `text-muted`, `border-border`, …): use those rather than raw palette colours so all
+   three themes work. Never rename these variables: `lib/export` copies them into HTML exports.
+   No CSS-in-JS or other CSS frameworks. Preview styles that must also appear in HTML exports go
+   in `styles/markdownPreview.css` as plain CSS (Tailwind's preflight resets lists and headings,
+   so that file sets them explicitly).
+11. **UI building blocks.** Use `Button` (variants `primary`, `outline`, `ghost`, `subtle`, `nav`,
+   `accent`; `asChild` to style a link), `Dialog`, `DropdownMenu` and `Tooltip` from
+   `components/ui` before adding new primitives. Icons come from `lucide-react`, imported by name
+   so they tree-shake.
 
 ## Code conventions
 
@@ -130,7 +147,8 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 
 ## Dependencies
 
-- Prefer the platform (CompressionStream, `<dialog>`, File System Access) over new packages.
+- Prefer the platform (CompressionStream, File System Access) over new packages. For UI, use the
+  `radix-ui` primitives already installed before adding another component library.
 - Add runtime packages to `dependencies`, tooling and `@types/*` to `devDependencies`.
 - Justify any new dependency by bundle size; anything large must be lazy-loaded.
 

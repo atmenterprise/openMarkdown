@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { MonitorDown } from 'lucide-react';
+import Button from './ui/Button';
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 
-export default function InstallButton() {
+export default function InstallButton({ variant = 'outline', size = 'sm' }: { variant?: 'outline' | 'nav'; size?: 'sm' | 'nav' }) {
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   useEffect(() => {
     const showInstall = (event: Event) => {
@@ -19,8 +21,8 @@ export default function InstallButton() {
   }, []);
 
   if (!install) return null;
-  return <button type="button" className="button" aria-label="Install OpenMarkdown" onClick={() => {
+  return <Button variant={variant} size={size} aria-label="Install OpenMarkdown" onClick={() => {
     setInstall(null);
     void install.prompt().catch(() => {});
-  }}>Install app</button>;
+  }}><MonitorDown aria-hidden="true"/>Install app</Button>;
 }

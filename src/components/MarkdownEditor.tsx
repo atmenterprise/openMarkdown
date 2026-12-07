@@ -1,7 +1,12 @@
 import { defaultUrlTransform } from 'react-markdown';
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import type { Ref } from 'react';
+import { Bold, ChevronDown, Code, Image, Italic, Link, List, ListOrdered, ListTodo, Quote, SquareCode, Strikethrough, Table } from 'lucide-react';
+import Button from './ui/Button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/DropdownMenu';
+import { Tooltip } from './ui/Tooltip';
 import { diffText, formatLines, insertBlock, mapOffset, replaceRange, wrapSelection } from '../lib/markdownEditing';
+import type { LucideIcon } from 'lucide-react';
+import type { Ref } from 'react';
 import type { Edit, LineFormat, Selection } from '../lib/markdownEditing';
 
 export type MarkdownEditorHandle = {
@@ -29,18 +34,32 @@ type Props = {
 };
 type LinkKind = 'link' | 'image';
 
-const inlineOptions = [
-  { name: 'Bold', label: 'B', marker: '**', placeholder: 'bold text', shortcut: 'b' },
-  { name: 'Italic', label: 'I', marker: '*', placeholder: 'italic text', shortcut: 'i' },
-  { name: 'Strikethrough', label: 'S', marker: '~~', placeholder: 'text to cross out' },
-  { name: 'Inline code', label: '< >', marker: '`', placeholder: 'code' },
+const modifier = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+';
+const inlineOptions: { name: string; icon: LucideIcon; marker: string; placeholder: string; shortcut?: string }[] = [
+  { name: 'Bold', icon: Bold, marker: '**', placeholder: 'bold text', shortcut: 'b' },
+  { name: 'Italic', icon: Italic, marker: '*', placeholder: 'italic text', shortcut: 'i' },
+  { name: 'Strikethrough', icon: Strikethrough, marker: '~~', placeholder: 'text to cross out' },
+  { name: 'Inline code', icon: Code, marker: '`', placeholder: 'code' },
 ];
 const lineOptions = [
-  { name: 'Bulleted list', label: '• List', format: 'bullet' },
-  { name: 'Numbered list', label: '1. List', format: 'number' },
-  { name: 'Checklist', label: '☑ Checklist', format: 'task' },
-  { name: 'Quote', label: '❝ Quote', format: 'quote' },
-] satisfies { name: string; label: string; format: LineFormat }[];
+  { name: 'Bulleted list', icon: List, format: 'bullet' },
+  { name: 'Numbered list', icon: ListOrdered, format: 'number' },
+  { name: 'Checklist', icon: ListTodo, format: 'task' },
+  { name: 'Quote', icon: Quote, format: 'quote' },
+] satisfies { name: string; icon: LucideIcon; format: LineFormat }[];
+const styleOptions = [
+  { name: 'Normal text', format: 'paragraph', className: 'text-[13px]' },
+  { name: 'Heading 1', format: 'heading1', className: 'text-lg font-bold' },
+  { name: 'Heading 2', format: 'heading2', className: 'text-base font-semibold' },
+  { name: 'Heading 3', format: 'heading3', className: 'text-sm font-semibold' },
+] satisfies { name: string; format: LineFormat; className: string }[];
+
+function ToolButton({ label, icon: Icon, onClick, ...props }: { label: string; icon: LucideIcon; onClick: () => void; 'aria-expanded'?: boolean; 'aria-controls'?: string }) {
+  return <Tooltip label={label}>
+    <Button variant="subtle" size="icon" className="size-7" aria-label={label} onClick={onClick} {...props}><Icon aria-hidden="true"/></Button>
+  </Tooltip>;
+}
+const Divider = () => <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true"/>;
 
 /** Scroll a (wrapping) textarea so `offset` sits near the top, measured with an off-screen copy of its text. */
 function scrollToOffset(field: HTMLTextAreaElement, offset: number) {
@@ -195,28 +214,28 @@ export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props
   }
 
   return <>
-    <div className="format-toolbar" role="group" aria-label="Text formatting">
-      <select aria-label="Paragraph style" value="" onChange={event => apply(formatLines(value, selection(), event.target.value as LineFormat))}>
-        <option value="" disabled>Text style</option>
-        <option value="paragraph">Normal text</option>
-        <option value="heading1">Heading 1</option>
-        <option value="heading2">Heading 2</option>
-        <option value="heading3">Heading 3</option>
-      </select>
-      <div className="format-group">
-        {inlineOptions.map(({ name, label, marker, placeholder }) => <button key={name} type="button" aria-label={name} title={name} data-format={name} onClick={() => apply(wrapSelection(value, selection(), marker, placeholder))}>{label}</button>)}
-      </div>
-      <div className="format-group">
-        {lineOptions.map(({ name, label, format }) => <button key={format} type="button" aria-label={name} title={name} onClick={() => apply(formatLines(value, selection(), format))}>{label}</button>)}
-      </div>
-      <div className="format-group">
-        <button type="button" onClick={() => openInsert('link')} aria-expanded={insert?.kind === 'link'} aria-controls={insert?.kind === 'link' ? formId : undefined}>Link</button>
-        <button type="button" onClick={() => openInsert('image')} aria-expanded={insert?.kind === 'image'} aria-controls={insert?.kind === 'image' ? formId : undefined}>Image</button>
-        <button type="button" onClick={() => addBlock('code')}>Code block</button>
-        <button type="button" onClick={() => addBlock('table')}>Table</button>
-      </div>
+    <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border bg-surface px-2 py-1" role="group" aria-label="Text formatting">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="subtle" size="sm" className="h-7 gap-1 px-2" aria-label="Paragraph style">Text<ChevronDown className="size-3.5!" aria-hidden="true"/></Button>
+        </DropdownMenuTrigger>
+        {/* Keep focus in the textarea that apply() just edited, rather than returning it to the trigger. */}
+        <DropdownMenuContent align="start" className="min-w-40" onCloseAutoFocus={event => event.preventDefault()}>
+          {styleOptions.map(({ name, format, className }) => <DropdownMenuItem key={format} className={className} onSelect={() => apply(formatLines(value, selection(), format))}>{name}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Divider/>
+      {inlineOptions.map(option => <ToolButton key={option.name} icon={option.icon} label={option.shortcut ? `${option.name} (${modifier}${option.shortcut.toUpperCase()})` : option.name}
+        onClick={() => apply(wrapSelection(value, selection(), option.marker, option.placeholder))}/>)}
+      <Divider/>
+      {lineOptions.map(({ name, icon, format }) => <ToolButton key={format} icon={icon} label={name} onClick={() => apply(formatLines(value, selection(), format))}/>)}
+      <Divider/>
+      <ToolButton icon={Link} label="Link" onClick={() => openInsert('link')} aria-expanded={insert?.kind === 'link'} aria-controls={insert?.kind === 'link' ? formId : undefined}/>
+      <ToolButton icon={Image} label="Image" onClick={() => openInsert('image')} aria-expanded={insert?.kind === 'image'} aria-controls={insert?.kind === 'image' ? formId : undefined}/>
+      <ToolButton icon={SquareCode} label="Code block" onClick={() => addBlock('code')}/>
+      <ToolButton icon={Table} label="Table" onClick={() => addBlock('table')}/>
     </div>
-    {insert && <form id={formId} className="format-insert" aria-label={insert.kind === 'link' ? 'Insert link' : 'Insert image'} onKeyDown={event => {
+    {insert && <form id={formId} className="flex shrink-0 flex-wrap items-end gap-2 border-b border-border bg-surface px-3 py-2.5" aria-label={insert.kind === 'link' ? 'Insert link' : 'Insert image'} onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); closeInsert(); }
     }} onSubmit={event => {
       event.preventDefault();
@@ -233,16 +252,16 @@ export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props
       setInsert(null);
       apply(replaceRange(insert.range.start, insert.range.end, syntax));
     }}>
-      <label>{insert.kind === 'link' ? 'Link text' : 'Image description'}<input value={label} onChange={event => setLabel(event.target.value)} /></label>
-      <label>{insert.kind === 'link' ? 'Link address' : 'Image address'}<input autoFocus required value={url} aria-invalid={Boolean(addressError)} aria-describedby={addressError ? formId + '-error' : undefined}
+      <label className="min-w-32 flex-1 text-xs text-muted">{insert.kind === 'link' ? 'Link text' : 'Image description'}<input className="mt-1 block h-8 w-full rounded-md border border-border bg-bg px-2.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-ink/20 aria-[invalid=true]:border-red-500" value={label} onChange={event => setLabel(event.target.value)} /></label>
+      <label className="min-w-32 flex-[2] text-xs text-muted">{insert.kind === 'link' ? 'Link address' : 'Image address'}<input className="mt-1 block h-8 w-full rounded-md border border-border bg-bg px-2.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-ink/20 aria-[invalid=true]:border-red-500" autoFocus required value={url} aria-invalid={Boolean(addressError)} aria-describedby={addressError ? formId + '-error' : undefined}
         onChange={event => { setUrl(event.target.value); setAddressError(''); }} placeholder="https://example.com" /></label>
-      <button className="button primary" type="submit">Insert</button>
-      <button className="button" type="button" onClick={closeInsert}>Cancel</button>
-      {addressError && <span id={formId + '-error'} className="format-error" role="alert">{addressError}</span>}
+      <Button variant="primary" type="submit">Insert</Button>
+      <Button onClick={closeInsert}>Cancel</Button>
+      {addressError && <span id={formId + '-error'} className="basis-full text-xs text-red-600 dark:text-red-400" role="alert">{addressError}</span>}
     </form>}
-    <div className="source-body">
-      <div className="line-numbers" aria-hidden="true">{value.split('\n').map((_, i) => <div key={i}>{i + 1}</div>)}</div>
+    <div className="relative flex min-h-0 flex-1">
       <textarea ref={textarea} aria-label="Markdown editor" spellCheck={false} value={value} placeholder="Write here, then use the toolbar to format your text." style={{ fontSize }}
+        className="size-full resize-none bg-transparent px-6 pt-6 pb-16 font-mono leading-[1.8] text-ink [tab-size:2] outline-none placeholder:text-muted/70 md:px-8"
         onChange={event => {
           // An outside replacement must not close the link/image form the user may be filling in.
           if (insert && !replacing.current) setInsert(null);

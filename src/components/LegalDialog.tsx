@@ -1,32 +1,13 @@
-import { useEffect, useRef } from 'react';
+import Button from './ui/Button';
+import { Dialog, DialogClose, DialogContent } from './ui/Dialog';
 
 export type LegalSection = 'privacy' | 'disclaimer';
 
 export default function LegalDialog({ section, onClose }: { section: LegalSection | null; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!section || !element) return;
-    const previousOverflow = document.body.style.overflow;
-    element.showModal();
-    document.body.style.overflow = 'hidden';
-    return () => {
-      element.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [section]);
-
-  return <dialog ref={dialog} className="legal-dialog" aria-labelledby="legal-title" onCancel={onClose} onClick={event => {
-    if (event.target !== event.currentTarget) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
-  }}>
-    <div className="legal-dialog-header">
-      <div><span className="legal-eyebrow">OPENMARKDOWN</span><h2 id="legal-title">{section === 'privacy' ? 'Privacy' : 'Disclaimer'}</h2></div>
-      <button type="button" className="legal-close" aria-label="Close window" onClick={onClose}>×</button>
-    </div>
-    <div className="legal-dialog-content">
+  return <Dialog open={section !== null} onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent eyebrow="openMarkdown" title={section === 'privacy' ? 'Privacy' : 'Disclaimer'} closeLabel="Close window" className="w-[min(640px,calc(100vw-2rem))]"
+      footer={<DialogClose asChild><Button variant="primary">Close</Button></DialogClose>}>
+      <div className="text-muted [&_a]:font-medium [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2 [&_h3]:mt-6 [&_h3]:mb-1.5 [&_h3]:font-semibold [&_h3]:text-ink [&_p]:my-3">
       {section === 'privacy' ? <>
         <p>openMarkdown is a free, public Markdown editor provided by <a href="https://www.appsthatmatter.uk" target="_blank" rel="noreferrer">Apps That Matter</a>. This notice explains how the app handles your documents and data.</p>
         <h3>Your documents stay in your browser</h3>
@@ -36,7 +17,7 @@ export default function LegalDialog({ section, onClose }: { section: LegalSectio
         <h3>Share links</h3>
         <p>A share link contains a compressed copy of the document and its filename inside the link itself. Anyone with the link can read and forward that copy, and it cannot be revoked. Do not use share links for confidential, personal, or sensitive information.</p>
         <h3>Coding agents (optional)</h3>
-        <p>If you turn on the Agent bridge, openMarkdown connects to the openmarkdown-mcp program on your own computer (address 127.0.0.1) so coding agents you run, such as Claude Code or Codex CLI, can read and edit the open document. Documents then pass to that program and to the agent, which may send them to its AI provider under that provider’s terms. The bridge is off unless you turn it on, or an agent you run opens openMarkdown for you; turn it off at any time from the footer.</p>
+        <p>If you turn on the Agent bridge, openMarkdown connects to the openmarkdown-mcp program on your own computer (address 127.0.0.1) so coding agents you run, such as Claude Code or Codex CLI, can read and edit the open document. Documents then pass to that program and to the agent, which may send them to its AI provider under that provider’s terms. The bridge is off unless you turn it on, or an agent you run opens openMarkdown for you; turn it off at any time under Agent bridge in the sidebar.</p>
         <h3>Storage between visits</h3>
         <p>Open documents, filenames, edits, the selected document, and display preferences are stored in this browser’s local storage so you can return to them later. Older session storage may be read to preserve documents from a previous version.</p>
         <p>Close a document using its × button to remove it from the saved document list. To remove all stored app data, clear this website’s site data in your browser settings. Downloaded copies remain on your device until you delete them separately.</p>
@@ -60,7 +41,7 @@ export default function LegalDialog({ section, onClose }: { section: LegalSectio
         <h3>Third-party content</h3>
         <p>Links and images in a document can lead to content controlled by other parties. Their inclusion does not imply endorsement by Apps That Matter.</p>
       </>}
-    </div>
-    <div className="legal-dialog-footer"><button type="button" className="button primary" onClick={onClose}>Close</button></div>
-  </dialog>;
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
