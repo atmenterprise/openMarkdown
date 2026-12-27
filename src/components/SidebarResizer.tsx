@@ -1,3 +1,4 @@
+import { cn } from '../lib/cn';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 type Props = {
@@ -7,12 +8,16 @@ type Props = {
   onResize: (width: number) => void;
   /** Double-click restores this width. */
   defaultWidth: number;
+  /** Which edge of the panel the handle sits on: `right` for a panel on the left of the window. */
+  side?: 'left' | 'right';
+  label?: string;
 };
 
 const keyStep = 16;
 
-/** Drag handle on the sidebar's right edge. Also a focusable separator: arrow keys resize, Home and End jump to the limits. */
-export default function SidebarResizer({ width, min, max, onResize, defaultWidth }: Props) {
+/** Drag handle on a side panel's inner edge. Also a focusable separator: arrow keys resize, Home and End jump to the limits. */
+export default function SidebarResizer({ width, min, max, onResize, defaultWidth, side = 'right', label = 'Resize sidebar' }: Props) {
+  const direction = side === 'right' ? 1 : -1;
   const clamp = (value: number) => Math.round(Math.max(min, Math.min(max, value)));
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -26,7 +31,7 @@ export default function SidebarResizer({ width, min, max, onResize, defaultWidth
     const { cursor, userSelect } = document.body.style;
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
-    const move = (moveEvent: globalThis.PointerEvent) => onResize(clamp(startWidth + moveEvent.clientX - startX));
+    const move = (moveEvent: globalThis.PointerEvent) => onResize(clamp(startWidth + (moveEvent.clientX - startX) * direction));
     const end = () => {
       document.body.style.cursor = cursor;
       document.body.style.userSelect = userSelect;
@@ -40,13 +45,13 @@ export default function SidebarResizer({ width, min, max, onResize, defaultWidth
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = { ArrowLeft: width - keyStep, ArrowRight: width + keyStep, Home: min, End: max }[event.key];
+    const next = { ArrowLeft: width - keyStep * direction, ArrowRight: width + keyStep * direction, Home: min, End: max }[event.key];
     if (next === undefined) return;
     event.preventDefault();
     onResize(clamp(next));
   };
 
-  return <div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuenow={width} aria-valuemin={min} aria-valuemax={max}
+  return <div role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max}
     tabIndex={0} title="Drag to resize · double-click to reset" onPointerDown={onPointerDown} onKeyDown={onKeyDown} onDoubleClick={() => onResize(defaultWidth)}
-    className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-ink/20 focus-visible:after:bg-ink/40"/>;
+    className={cn(side === 'right' ? '-right-1' : '-left-1', 'absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-ink/20 focus-visible:after:bg-ink/40')}/>;
 }

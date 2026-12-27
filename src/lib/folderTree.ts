@@ -1,7 +1,7 @@
 /**
  * A folder the user opened, as a tree of files and sub-folders.
  *
- * With the File System Access API the tree keeps a handle per file, so Markdown files opened from it
+ * With the File System Access API the tree keeps a handle per file, so files opened from it
  * get live sync and Save. Other browsers give a flat file list from `<input webkitdirectory>`; the
  * tree is rebuilt from each file's `webkitRelativePath` and opened files are read-only copies.
  */
@@ -16,25 +16,26 @@ export type FolderFile = {
   name: string;
   /** Slash-separated path from the opened folder, including its name. Unique within a tree. */
   path: string;
-  /** Only Markdown files can be opened; the rest are listed for context. */
-  markdown: boolean;
+  /** Markdown and plain-text files can be opened; the rest are listed for context. */
+  openable: boolean;
   handle?: FileSystemFileHandle;
   file?: File;
 };
-export type FolderDirectory = { kind: 'directory'; name: string; path: string; children: FolderEntry[] };
+export type FolderDirectory = { kind: 'directory'; name: string; path: string; children: FolderEntry[]; /** Present when files can be created here. */ handle?: FileSystemDirectoryHandle };
 export type FolderEntry = FolderFile | FolderDirectory;
 export type FolderTree = {
   root: FolderDirectory;
   /** True when `maxFolderEntries` was reached and some entries are missing. */
   truncated: boolean;
-  /** Markdown files anywhere in the tree. */
-  markdownCount: number;
+  /** Files anywhere in the tree that can be opened. */
+  openableCount: number;
   /** Present when the folder can be re-read and its files saved. */
   handle?: FileSystemDirectoryHandle;
 };
 
-export function isMarkdownFile(name: string) {
-  return /\.(md|markdown)$/i.test(name);
+/** Skills and prompts are Markdown or plain text. */
+export function isOpenableFile(name: string) {
+  return /\.(md|markdown|txt)$/i.test(name);
 }
 
 /** Folders first, then names in natural order ("2.md" before "10.md"), ignoring case. */
@@ -46,19 +47,19 @@ function sortTree(directory: FolderDirectory): FolderDirectory {
   return directory;
 }
 
-function countMarkdown(directory: FolderDirectory): number {
-  return directory.children.reduce((sum, child) => sum + (child.kind === 'directory' ? countMarkdown(child) : Number(child.markdown)), 0);
+function countOpenable(directory: FolderDirectory): number {
+  return directory.children.reduce((sum, child) => sum + (child.kind === 'directory' ? countOpenable(child) : Number(child.openable)), 0);
 }
 
 const fileEntry = (name: string, path: string, source: { handle?: FileSystemFileHandle; file?: File }): FolderFile =>
-  ({ kind: 'file', name, path, markdown: isMarkdownFile(name), ...source });
+  ({ kind: 'file', name, path, openable: isOpenableFile(name), ...source });
 
 /** Read a directory handle recursively. A sub-folder that cannot be read is listed empty rather than failing the whole tree. */
 export async function readDirectory(handle: FileSystemDirectoryHandle, limit = maxFolderEntries): Promise<FolderTree> {
   let count = 0;
   let truncated = false;
   async function walk(directory: FileSystemDirectoryHandle, path: string): Promise<FolderDirectory> {
-    const node: FolderDirectory = { kind: 'directory', name: directory.name, path, children: [] };
+    const node: FolderDirectory = { kind: 'directory', name: directory.name, path, children: [], handle: directory };
     try {
       for await (const entry of directory.values()) {
         if (ignoredNames.has(entry.name)) continue;
@@ -78,7 +79,7 @@ export async function readDirectory(handle: FileSystemDirectoryHandle, limit = m
     return node;
   }
   const root = sortTree(await walk(handle, handle.name));
-  return { root, truncated, markdownCount: countMarkdown(root), handle };
+  return { root, truncated, openableCount: countOpenable(root), handle };
 }
 
 /** Build a tree from the files of `<input webkitdirectory>`. Returns null when no file carries a folder path. */
@@ -110,7 +111,7 @@ export function treeFromFiles(files: readonly File[], limit = maxFolderEntries):
     count++;
     directoryAt(parts.slice(0, -1).join('/')).children.push(fileEntry(file.name, parts.join('/'), { file }));
   }
-  return root ? { root: sortTree(root), truncated, markdownCount: countMarkdown(root) } : null;
+  return root ? { root: sortTree(root), truncated, openableCount: countOpenable(root) } : null;
 }
 
 /**
@@ -125,4 +126,35 @@ export async function pickFolder(): Promise<FileSystemDirectoryHandle | null | u
     if (error instanceof DOMException && error.name === 'AbortError') return undefined;
     throw error;
   }
+}
+
+/** Every file below `directory`, in display order. */
+export function listFiles(directory: FolderDirectory): FolderFile[] {
+  return directory.children.flatMap(child => child.kind === 'directory' ? listFiles(child) : [child]);
+}
+
+export function findEntry(root: FolderDirectory, path: string): FolderEntry | undefined {
+  if (root.path === path) return root;
+  for (const child of root.children) {
+    if (child.path === path) return child;
+    if (child.kind === 'directory' && path.startsWith(`${child.path}/`)) return findEntry(child, path);
+  }
+  return undefined;
+}
+
+const isSkill = (directory: FolderDirectory) => directory.children.some(child => child.kind === 'file' && /^skill\.md$/i.test(child.name));
+
+/** Where a new skill belongs: beside existing skills, else in `.claude/skills` or `skills`, else the opened folder itself. */
+export function skillsDirectory(root: FolderDirectory): FolderDirectory {
+  const search = (directory: FolderDirectory, test: (item: FolderDirectory) => boolean): FolderDirectory | undefined => {
+    if (test(directory)) return directory;
+    for (const child of directory.children) {
+      const found = child.kind === 'directory' ? search(child, test) : undefined;
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return search(root, item => item.children.some(child => child.kind === 'directory' && isSkill(child)))
+    ?? search(root, item => /\/(?:\.\w+\/)?skills$/.test(item.path))
+    ?? root;
 }

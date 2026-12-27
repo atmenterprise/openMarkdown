@@ -2,7 +2,7 @@
   "name": "open-markdown",
   "version": "1.0.0",
   "private": true,
-  "description": "A private, browser-only Markdown editor and viewer with live preview, sharing and multi-format export.",
+  "description": "A browser-only workbench for writing and testing AI agent skills, prompts and other Markdown files.",
   "keywords": [
     "markdown",
     "editor",
@@ -37,9 +37,11 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run check --workspaces --if-present"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "docx": "^9.15.4",
+    "fflate": "^0.8.4",
     "html-to-pdfmake": "^2.6.0",
     "lucide-react": "^1.88.0",
     "pdfmake": "^0.3.14",
@@ -48,7 +50,8 @@
     "react-dom": "^19.2.7",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

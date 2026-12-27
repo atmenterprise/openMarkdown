@@ -40,11 +40,12 @@ export function DialogContent({ eyebrow, title, description, closeLabel = 'Close
   </DialogPrimitive.Portal>;
 }
 
-/** A panel that slides in from the left edge: the sidebar on small screens. */
-export function SheetContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
+/** A panel that slides in from an edge: the sidebar (left) and the agent panel (right) on small screens. */
+export function SheetContent({ side = 'left', className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { side?: 'left' | 'right' }) {
   return <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-fade-in"/>
-    <DialogPrimitive.Content className={cn('fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col border-r border-border bg-sidebar shadow-2xl outline-none data-[state=open]:animate-slide-in', className)} {...props}>
+    <DialogPrimitive.Content className={cn('fixed inset-y-0 z-50 flex w-[min(300px,85vw)] flex-col border-border bg-sidebar shadow-2xl outline-none',
+      side === 'left' ? 'left-0 border-r data-[state=open]:animate-slide-in' : 'right-0 border-l data-[state=open]:animate-slide-in-right', className)} {...props}>
       {children}
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>;

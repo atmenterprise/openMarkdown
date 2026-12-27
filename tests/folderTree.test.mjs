@@ -18,19 +18,19 @@ function fakeDirectory(name, contents) {
   };
 }
 
-/** Names and markdown flags of a tree, for compact assertions. */
+/** Names and openable flags of a tree, for compact assertions. */
 function outline(node) {
-  if (node.kind === 'file') return node.markdown ? node.name : `(${node.name})`;
+  if (node.kind === 'file') return node.openable ? node.name : `(${node.name})`;
   return { [node.name]: node.children.map(outline) };
 }
 
-test('recognises Markdown files only', () => {
-  const { isMarkdownFile } = load();
-  assert.equal(isMarkdownFile('README.md'), true);
-  assert.equal(isMarkdownFile('notes.MARKDOWN'), true);
-  assert.equal(isMarkdownFile('notes.txt'), false);
-  assert.equal(isMarkdownFile('image.png'), false);
-  assert.equal(isMarkdownFile('md'), false);
+test('recognises Markdown and text files', () => {
+  const { isOpenableFile } = load();
+  assert.equal(isOpenableFile('README.md'), true);
+  assert.equal(isOpenableFile('notes.MARKDOWN'), true);
+  assert.equal(isOpenableFile('notes.txt'), true);
+  assert.equal(isOpenableFile('image.png'), false);
+  assert.equal(isOpenableFile('md'), false);
 });
 
 test('reads nested folders, sorts folders first in natural order and skips ignored entries', async () => {
@@ -45,7 +45,7 @@ test('reads nested folders, sorts folders first in natural order and skips ignor
     docs: [{ assets: [] }, { guides: [{ deep: ['api.markdown'] }, 'setup.md'] }, '2-start.md', '10-end.md', '(logo.png)'],
   });
   assert.equal(tree.truncated, false);
-  assert.equal(tree.markdownCount, 4);
+  assert.equal(tree.openableCount, 4);
   assert.equal(tree.handle, handle);
   const setup = tree.root.children[1].children[1];
   assert.equal(setup.path, 'docs/guides/setup.md');
@@ -75,10 +75,22 @@ test('builds a tree from webkitdirectory files', () => {
     notes: [{ a: [{ b: [{ c: ['deep.md'] }] }, 'x.md', '(y.pdf)'] }, 'b.md'],
   });
   assert.equal(tree.handle, undefined);
-  assert.equal(tree.markdownCount, 3);
+  assert.equal(tree.openableCount, 3);
   assert.equal(tree.root.children[0].children[1].file, files[1]);
   assert.equal(treeFromFiles([{ name: 'loose.md', webkitRelativePath: '' }]), null);
   assert.equal(treeFromFiles([]), null);
+});
+
+test('keeps directory handles, finds entries and suggests where a new skill goes', async () => {
+  const { readDirectory, findEntry, listFiles, skillsDirectory } = load();
+  const { root } = await readDirectory(fakeDirectory('repo', { docs: { 'a.md': '' }, '.claude': { skills: { pdf: { 'SKILL.md': '' } } } }));
+  assert.equal(findEntry(root, 'repo/docs').handle.name, 'docs');
+  assert.equal(findEntry(root, 'repo/docs/a.md').name, 'a.md');
+  assert.equal(findEntry(root, 'repo/nope'), undefined);
+  assert.equal(listFiles(root).length, 2);
+  assert.equal(skillsDirectory(root).path, 'repo/.claude/skills');
+  assert.equal(skillsDirectory((await readDirectory(fakeDirectory('repo', { skills: {} }))).root).path, 'repo/skills');
+  assert.equal(skillsDirectory((await readDirectory(fakeDirectory('repo', { docs: {} }))).root).path, 'repo');
 });
 
 test('pickFolder falls back, cancels quietly and asks for write access', async () => {

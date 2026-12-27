@@ -26,6 +26,15 @@ export type FileLink = {
 
 export type OpenedFile = { file: File; handle?: FileSystemFileHandle };
 
+export const maxImportBytes = 2 * 1024 * 1024;
+
+/** Read a picked or dropped file into a new tab, linked to the file on disk when there is a handle. */
+export async function readTab({ file, handle }: OpenedFile, path?: string) {
+  const content = await file.text();
+  const tab: MarkdownTab = { id: crypto.randomUUID(), name: file.name, content, isDirty: false, ...(path ? { path } : {}) };
+  return { tab, link: handle && createFileLink(handle, file.lastModified, content) };
+}
+
 export function createFileLink(handle: FileSystemFileHandle, lastModified: number, content: string): FileLink {
   return { handle, lastKnownModified: lastModified, lastKnownContent: content, isWritingToDisk: false, cooldownUntil: 0, writes: 0 };
 }
@@ -45,8 +54,9 @@ export async function findLinkedTab(links: Readonly<Record<string, FileLink>>, h
  * The id of an unlinked tab that holds exactly this file: same name, same text. Tabs come back from
  * storage after a reload but their file links do not, and browsers without handles never link at all.
  */
-export function findUnlinkedCopy(tabs: readonly MarkdownTab[], links: Readonly<Record<string, FileLink>>, name: string, content: string) {
-  return tabs.find(tab => !links[tab.id] && tab.name === name && tab.content === content)?.id;
+export function findUnlinkedCopy(tabs: readonly MarkdownTab[], links: Readonly<Record<string, FileLink>>, name: string, content: string, path?: string) {
+  // Two folders can hold identical files with the same name (SKILL.md from a template), so known paths must agree.
+  return tabs.find(tab => !links[tab.id] && !tab.draftProject && tab.name === name && tab.content === content && (!path || !tab.path || tab.path === path))?.id;
 }
 
 function busy(link: FileLink, writes: number, now = Date.now()) {

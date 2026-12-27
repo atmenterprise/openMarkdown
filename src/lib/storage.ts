@@ -13,6 +13,11 @@ export const storageKeys = {
   agentBridge: 'openmarkdown_agent_bridge',
   /** '1' once the user has subscribed to Apps That Matter product updates from this browser. */
   subscribed: 'openmarkdown_subscribed',
+  /** 'open' while the Check/Assist/Test panel is shown on a wide screen. */
+  agentPanel: 'openmarkdown_agent_panel',
+  agentPanelWidth: 'openmarkdown_agent_panel_width',
+  /** The user's model provider and API key. Only for readPrivate/writePrivate: readStored would hand it on to localStorage. */
+  modelConnection: 'openmarkdown_model_connection',
 } as const;
 
 /** Read persistent settings, falling back to documents from an older session. */
@@ -31,4 +36,34 @@ export function writeStored(key: string, value: string): boolean {
   } catch { return false; }
   try { sessionStorage.removeItem(key); } catch { /* Migration cleanup is optional. */ }
   return true;
+}
+
+/*
+ * Secrets. Kept in sessionStorage (gone when the tab closes) unless the user asks to be remembered, and
+ * never in both places. Do not use readStored/writeStored for them: those move values into localStorage.
+ */
+const stores = [() => sessionStorage, () => localStorage];
+
+export function readPrivate(key: string): { value: string; remembered: boolean } | null {
+  for (const [index, store] of stores.entries()) {
+    try {
+      const value = store().getItem(key);
+      if (value !== null) return { value, remembered: index === 1 };
+    } catch { /* Storage may be blocked by browser settings. */ }
+  }
+  return null;
+}
+
+export function writePrivate(key: string, value: string, remember: boolean): boolean {
+  clearPrivate(key);
+  try {
+    stores[Number(remember)]().setItem(key, value);
+    return true;
+  } catch { return false; }
+}
+
+export function clearPrivate(key: string) {
+  for (const store of stores) {
+    try { store().removeItem(key); } catch { /* Nothing was stored there. */ }
+  }
 }

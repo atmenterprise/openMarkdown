@@ -5,7 +5,8 @@ Read this before changing code. Keep it current when you change the structure or
 
 ## What this project is
 
-A static, client-only Markdown editor and viewer (React 19 + TypeScript + Vite, styled with Tailwind
+A static, client-only workbench for writing AI agent files (skills, prompts, instructions) and other
+Markdown (React 19 + TypeScript + Vite, styled with Tailwind
 CSS v4 and Radix UI primitives), deployed to
 GitHub Pages and installable as a PWA. There is **no backend**. Privacy is a product promise:
 document content must never be sent to a server we control.
@@ -37,23 +38,39 @@ src/
     SharedDocumentView.tsx  Read-only view for #share=… links.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
+    HomeScreen.tsx          "What are you building?": templates, open folder, recent documents.
+    NewProjectDialog.tsx    Name, options and destination for a template.
+    ConnectModelDialog.tsx  Provider, API key and model.
+    SkillDetails.tsx        Form over a skill's or subagent's frontmatter; the text stays the source of truth.
+    FrontmatterCard.tsx     Read-only frontmatter above a preview, outside the exported article.
+    DraftProject.tsx        Sidebar section for a skill that exists only in this browser.
+    agent/                  Agent panel: AgentPanel (tabs), CheckTab, AssistTab, TestTab, and ModelBits
+                            (named pieces the last two share).
     DocumentSidebar.tsx     Workspace sidebar: action row, one scroll area of sections (open documents, then
                             each open folder), then an always-visible "Support the project" button and one
                             "Settings & About" menu at the bottom (agent bridge, install, desktop setup,
                             privacy and legal, Apps That Matter, subscribe).
     SidebarSection.tsx      Collapsible sidebar section with a sticky header and hover actions.
-    FolderBrowser.tsx       One open folder as a SidebarSection holding its tree; only Markdown is clickable.
+    FolderBrowser.tsx       One open folder as a SidebarSection holding its tree; only Markdown and text are clickable.
     SidebarResizer.tsx      Drag/keyboard handle that sets the sidebar width.
     SubscribeDialog.tsx     Apps That Matter product-updates signup (same list as appsthatmatter.uk).
     ui/                     shadcn/ui-style wrappers around Radix primitives (Button, Dialog,
                             DropdownMenu, Tooltip). These may export several named parts.
-  hooks/            React hooks that wrap lib/ services (useAgentBridge) or browser events (useInstallPrompt).
+  hooks/            React hooks that wrap lib/ services (useAgentBridge, useFolders, useModelConnection,
+                    useModelRequest) or browser events (useInstallPrompt, useMediaQuery).
   lib/              Framework-free TypeScript. No React imports here.
     storage.ts        localStorage access + `storageKeys` (the only place keys live).
     shareLink.ts      gzip + base64url share links in the URL fragment.
     fileLaunch.ts     PWA File Handling (launchQueue) bridge; keeps file handles.
     fileSync.ts       Live sync with files on disk: polling, write lock, open/drop with handles.
     folderTree.ts     Folder trees from a directory handle or `<input webkitdirectory>`; folder picker.
+    frontmatter.ts    Read YAML frontmatter and change one field without touching the rest.
+    agentDocs.ts      What kind of agent file a document is; prompt variables; file references.
+    skillChecks.ts    Problems shown in the Check tab, with fixes.
+    projectFiles.ts   Create files in a folder (never overwriting) and ZIP them.
+    lineDiff.ts       Line diff for proposed changes; hosts they add.
+    ai/               providers.ts is the entry (openProvider); anthropic.ts, openaiCompatible.ts and sse.ts talk
+                      to models; credentials.ts keeps the key; errors.ts explains failures in plain words.
     agentBridge.ts    WebSocket client for openmarkdown-mcp (opt-in, backoff, request handling).
     markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
@@ -61,7 +78,7 @@ src/
     subscription.ts   Product-updates signup: Formspree endpoint, Substack link, submitSubscription().
     cn.ts             `cn()`: merges Tailwind class names (clsx + tailwind-merge).
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
-  content/          Static copy (e.g. welcome document).
+  content/          templates.ts (new files), assistPrompts.ts (what models are asked), welcome.ts (short guide).
   styles/           index.css (Tailwind entry, theme tokens), markdownPreview.css (rendered Markdown;
                     shared with HTML export, so plain CSS with no Tailwind).
   types/            Shared types (index.ts) and ambient `.d.ts` declarations, including the
@@ -76,9 +93,10 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 ## Design rules
 
 1. **Client-only and private.** Do not add network calls that carry document content,
-   analytics, or third-party scripts. The one exception is the opt-in agent bridge, which
+   analytics, or third-party scripts. One exception is the opt-in agent bridge, which
    talks only to `ws://127.0.0.1` (see rule 9), and the opt-in "Subscribe for updates" form
-   (`lib/subscription.ts`), which posts only what the user types into it to the Apps That Matter list. Sharing works by putting the document into the URL
+   (`lib/subscription.ts`), which posts only what the user types into it to the Apps That Matter list. The other exception is a model
+   the user connected with their own key (rule 12). Sharing works by putting the document into the URL
    fragment (`#share=v1.…`), which browsers never send to the server.
 2. **Hash routing.** The site is served from a sub-path on GitHub Pages (`base: './'` in
    `vite.config.ts`). Add routes as hash constants in `lib/siteRoutes.ts` and branch on them in
@@ -111,8 +129,10 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    - A file opened again (picker, drop, "Open with" or a folder) switches to its existing tab: check
      `findLinkedTab` (`isSameEntry`, not the name) before creating one.
    - Open folders (`OpenFolder[]` in `Workspace`, each wrapping a `FolderTree`) are in memory only, like
-     file links. Only `.md`/`.markdown` files in them can be opened; files with a handle open as linked
+     file links. Only `.md`, `.markdown` and `.txt` files in them can be opened; files with a handle open as linked
      tabs, so the rules above apply to them. Opening a folder that is already open (`isSameEntry`) reuses it.
+   - Create files only through `createFiles`, which never overwrites. There is no delete or rename on disk.
+   - A draft project is a set of tabs sharing a `draftProject` id, with paths starting at the project's folder.
 9. **Agent bridge (MCP).** `packages/openmarkdown-mcp` exposes MCP tools over stdio and
    relays them over `ws://127.0.0.1:<port>` to the tab the user focused most recently.
    - Never connect without opt-in: either the stored `storageKeys.agentBridge` port or a
@@ -138,6 +158,18 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    `accent`; `asChild` to style a link), `Dialog`, `DropdownMenu` and `Tooltip` from
    `components/ui` before adding new primitives. Icons come from `lucide-react`, imported by name
    so they tree-shake.
+12. **Connected models.** The user brings an API key; there is no key of ours and no proxy.
+   - Send a request only from a click, next to text that names the provider, the model and every file included.
+   - Handle keys only in `lib/ai/credentials.ts`: session storage by default, local storage if the user chose
+     "Remember". Never use `readStored`/`writeStored` for them (those copy session values to local storage), and
+     never put a key in a share link, export, log, error message or the MCP bridge.
+   - A key belongs to one address. Changing the provider or address clears it.
+   - Load the Anthropic SDK with `import()`. Every other provider uses the small client in `openaiCompatible.ts`.
+   - Never switch models silently: a test must show the model the user picked.
+   - Show model output through `ModelMarkdown`, which loads no images; a prompt injection could otherwise leak
+     text through an image address. Show proposed edits as a diff and apply them only when the user accepts.
+13. **Keys of siblings.** The editor, skill form and agent panel are each keyed by document. Siblings need
+   different keys (`details-${id}`), or React keeps stale copies on screen.
 
 ## Code conventions
 
@@ -156,8 +188,8 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 
 - Tests live in `tests/*.test.mjs` and use `node:test` + `node:assert/strict`.
 - Pure modules in `lib/` are loaded with `tests/helpers/loadModule.mjs`, which transpiles them
-  and injects the browser globals a test fakes (see `tests/fileSync.test.mjs`). Modules meant
-  to be tested this way should not import other modules at runtime (type imports are fine). Add tests for new or changed `lib/` behaviour.
+  and injects the browser globals a test fakes (see `tests/fileSync.test.mjs`). It also loads the relative modules and
+  npm packages they import. Add tests for new or changed `lib/` behaviour.
 - `npm run check` must pass before a change is considered done.
 
 ## Dependencies

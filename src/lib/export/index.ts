@@ -1,6 +1,7 @@
 import previewStyles from '../../styles/markdownPreview.css?raw';
 import { loadExportImages } from './images';
 import { exportText } from './text';
+import { documentBody } from '../frontmatter';
 
 export const exportFormats = {
   md: 'Markdown (.md)',
@@ -52,11 +53,13 @@ export async function exportDocument(format: ExportFormat, source: string, previ
   if (format === 'md') return new Blob([source], { type: 'text/markdown;charset=utf-8' });
 
   const content = preview.cloneNode(true) as HTMLElement;
-  if (!source.trim()) content.replaceChildren();
+  const body = documentBody(source);
+  // An empty document's preview holds a placeholder.
+  if (!body.trim()) content.replaceChildren();
   for (const checkbox of content.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
     checkbox.toggleAttribute('checked', checkbox.checked);
   }
-  if (format === 'txt') return new Blob([exportText(content)], { type: 'text/plain;charset=utf-8' });
+  if (format === 'txt') return new Blob([source.slice(0, source.length - body.length) + exportText(content)], { type: 'text/plain;charset=utf-8' });
 
   const fontSize = (parseFloat(preview.style.fontSize) || 14) * 0.75;
   const images = await loadExportImages(content);

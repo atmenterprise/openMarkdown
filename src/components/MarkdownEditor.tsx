@@ -23,7 +23,7 @@ export type MarkdownEditorHandle = {
   /** The textarea's selection, which the browser keeps while focus is elsewhere. */
   getSelection: () => Selection | null;
   /** Put the caret at `offset` and smoothly scroll it to the top of the editor. False when hidden. */
-  revealOffset: (offset: number) => boolean;
+  revealOffset: (offset: number, options?: { focus?: boolean }) => boolean;
 };
 
 type Props = {
@@ -155,9 +155,10 @@ export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props
       const field = textarea.current;
       return field ? { start: field.selectionStart, end: field.selectionEnd } : null;
     },
-    revealOffset(offset) {
+    revealOffset(offset, options) {
       const field = textarea.current;
       if (!field || !field.getClientRects().length) return false;
+      if (options?.focus) field.focus({ preventScroll: true });
       field.setSelectionRange(offset, offset);
       scrollToOffset(field, offset);
       return true;

@@ -1,17 +1,29 @@
 # openMarkdown
 
-> A calm, private Markdown editor and viewer for words, data and AI agents.
+> Write, check and test skills, prompts and instructions for AI agents. A calm Markdown editor for everything else.
 
-**openMarkdown** runs entirely in your browser. Write with a live preview, open many documents at once, keep files on disk in sync, share a read-only copy as a link, and export to Markdown, text, PDF, Word or HTML. There is no account and no server: your documents stay on your device.
+**openMarkdown** runs entirely in your browser. Start a skill or prompt from a template, see mistakes as you type, and connect your own model to help write and test it. It is also a full Markdown editor: write with a live preview, open many documents at once, keep files on disk in sync, share a read-only copy as a link, and export to Markdown, text, PDF, Word or HTML. There is no account and no server of ours: your documents stay on your device unless you share them, connect a coding agent, or ask a model you connected.
 
 ---
 
 ## ✦ Key Features
 
+### For AI agent projects
+
+- **Templates**: Start a skill (`SKILL.md`, with optional `references/` and `scripts/`), a prompt with `{{variables}}`, agent instructions (`AGENTS.md`, `CLAUDE.md`), a subagent or a blank document. In Chrome and Edge the files are created straight in a folder you choose, and existing files are never overwritten.
+- **Drafts**: In any browser, keep a new skill as a draft and download it as a ZIP. Chrome and Edge can also save it to a folder later.
+- **Skill details**: Edit a skill's name, description and other frontmatter in a form. Comments and field order in the file are kept.
+- **Check**: Finds problems as you type, such as an invalid name, a missing description or a link to a file that does not exist, with one-click fixes for some. It follows the [Agent Skills specification](https://agentskills.io/specification) and needs no key.
+- **Assist**: Ask a model to draft, improve, tighten or review a document. You see every change before you apply it, and can undo it afterwards.
+- **Test**: Fill in a prompt's variables, or try a skill on a sample request, and read the reply. This is one reply using the skill's text: scripts and tools do not run.
+- **Your own key**: Connect Claude, OpenAI or any OpenAI-compatible address (OpenRouter, Gemini, Ollama, LM Studio and others). Requests go from your browser straight to that provider, only when you press a button. Keys are forgotten when you close the tab unless you choose to remember them.
+
+### For all your Markdown
+
 - **Clean, focused workspace**: A collapsible, resizable sidebar (drag its edge) lists your documents and open folders in sections you can fold away, and a slim top bar holds everything you need for the open one: layout, Share, Export and display settings. On phones the sidebar opens as a drawer.
 - **Several documents at once**: Create, upload or drop as many documents as you like. Click a document's name in the top bar (or double-click it in the sidebar) to rename it.
 - **Drag-and-drop imports**: Drop `.md`, `.markdown` or `.txt` files (up to 2 MB each) anywhere in the window to open them.
-- **Folders**: Choose **Open folder** in the sidebar or the top bar (or drop folders on the window) to browse them as trees with all their sub-folders. Open as many folders as you like: each gets its own section that you can collapse, reload or close. Markdown files (`.md`, `.markdown`) open with a click; other files are shown greyed out. In Chrome and Edge, files opened from a folder stay in sync with disk and can be saved back; in other browsers they open as copies. Open folders are not remembered between visits.
+- **Folders**: Choose **Open folder** in the sidebar or the top bar (or drop folders on the window) to browse them as trees with all their sub-folders. Open as many folders as you like: each gets its own section that you can collapse, reload or close. Markdown and text files (`.md`, `.markdown`, `.txt`) open with a click; other files are shown greyed out. In Chrome and Edge, files opened from a folder stay in sync with disk and can be saved back; in other browsers they open as copies. Open folders are not remembered between visits.
 - **Live GFM preview**: GitHub Flavored Markdown rendering, including tables, task lists, blockquotes and code blocks.
 - **Three layouts**: Switch between **Editor**, **Split** (side by side) and **Preview** from the top bar. **Full screen** gives you a distraction-free reading view.
 - **Formatting toolbar**: Headings, bold, italic, strikethrough, inline code, lists, checklists, quotes, links, images, code blocks and tables, with tooltips that show keyboard shortcuts.
@@ -22,7 +34,7 @@
 - **Live file sync**: In Chrome and Edge, files you open from your computer stay linked. Changes made on disk, for example by an AI coding agent or a terminal command, appear within half a second without losing your cursor, scroll position or undo history. If you have unsaved edits, a banner lets you choose whether to reload from disk or keep your changes. **Save** writes back to the file.
 - **Coding-agent bridge (MCP)**: Claude Code, Codex CLI, Cursor and other MCP clients can read the open document and your selection, rewrite the selection as an undoable edit, scroll to a heading, and open new documents. Edits stay unsaved so you can review them first. This goes through the local [`@appsthatmatter/openmarkdown-mcp`](packages/openmarkdown-mcp) server, which you turn on under **Settings & About → Agent bridge** at the bottom of the sidebar.
 - **Installable app**: Install openMarkdown as a desktop app (PWA) and open Markdown files straight from your file manager.
-- **Privacy first**: Everything runs client-side. Your drafts and files are processed in your browser and never sent to our servers.
+- **Privacy first**: Everything runs client-side, and we never receive your files. Their text goes to a model provider only when you connect one and ask it for something.
 - **Product updates**: Subscribe to Apps That Matter updates or the Substack newsletter from **Settings & About → Subscribe for updates**. Only the email and details you type into the form are sent, never your documents.
 
 ### Keyboard shortcuts
@@ -51,13 +63,14 @@ Install openMarkdown from **Settings & About → Install app** in the sidebar, o
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) on theme-aware CSS variables (light, dark, sepia), with the [Geist](https://vercel.com/font) typeface
 - **UI primitives**: [Radix UI](https://www.radix-ui.com/) (dialogs, menus, tooltips, toggle group) in [shadcn/ui](https://ui.shadcn.com/)-style wrappers, with [Lucide](https://lucide.dev/) icons
 - **Markdown**: [`react-markdown`](https://github.com/remarkjs/react-markdown) and [`remark-gfm`](https://github.com/remarkjs/remark-gfm)
+- **AI and skills**: [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript) (loaded only when you connect Claude), [`yaml`](https://eemeli.org/yaml/) for frontmatter and [`fflate`](https://github.com/101arrowz/fflate) for ZIP downloads
 - **Export**: [`pdfmake`](https://pdfmake.github.io/docs/) and [`docx`](https://docx.js.org/), loaded only when you export
 
 ---
 
 ## 🏗️ Architecture
 
-openMarkdown is a static, client-only single-page app. Documents never leave the browser: they are kept in `localStorage`, shared through compressed URL fragments, and exported in the browser. See [AGENTS.md](AGENTS.md) for the module layout, design rules and conventions that contributors (human or AI) are expected to follow.
+openMarkdown is a static, client-only single-page app. Documents are kept in `localStorage`, shared through compressed URL fragments, and exported in the browser. The only code that sends their text anywhere is the opt-in agent bridge (to your own computer) and the opt-in model connection (to the provider you choose). See [AGENTS.md](AGENTS.md) for the module layout, design rules and conventions that contributors (human or AI) are expected to follow.
 
 ---
 
@@ -112,12 +125,14 @@ The output is written to `dist/`, ready to be served from any static host. Pushe
 │   ├── main.tsx             # Entry point: applies the saved theme, mounts <App/> and global styles
 │   ├── App.tsx              # Hash router: workspace, shared document, desktop guide
 │   ├── views/               # Top-level screens selected by the router
-│   ├── components/          # Reusable UI (document sidebar, folder tree, site header, dialogs, editor)
+│   ├── components/          # Reusable UI (home, document sidebar, folder tree, skill form, dialogs, editor)
+│   │   ├── agent/           # Agent panel: Check, Assist and Test
 │   │   └── ui/              # Styled Radix primitives: Button, Dialog, DropdownMenu, Tooltip
-│   ├── hooks/               # React hooks wrapping lib/ services (agent bridge)
-│   ├── lib/                 # Framework-free logic (storage, share links, editing, file sync, folder trees, export)
+│   ├── hooks/               # React hooks wrapping lib/ services (agent bridge, folders, model connection)
+│   ├── lib/                 # Framework-free logic (storage, share links, editing, file sync, folder trees, skill checks, export)
+│   │   ├── ai/              # Model providers, key storage and streaming
 │   │   └── export/          # Markdown → md / txt / html / pdf / docx
-│   ├── content/             # Static copy such as the welcome document
+│   ├── content/             # Templates, model instructions and the short guide
 │   ├── styles/              # Tailwind entry and theme tokens; preview styles shared with HTML export
 │   └── types/               # Shared types and ambient module declarations
 ├── packages/

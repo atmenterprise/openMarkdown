@@ -1,42 +1,36 @@
-/** Markdown shown in the default document on a first visit. */
-export const welcomeMarkdown = `# A little space for big ideas.
+/** The short guide opened from the home screen. */
+export const welcomeMarkdown = `# A short guide
 
-Welcome to **openMarkdown** — a calm, focused place to write, edit, and bring your words to life.
+**openMarkdown** is a place to write files for AI agents, and any other Markdown.
 
-## Make yourself at home
+## Write a skill
 
-Start writing on the left and watch your document take shape on the right. No setup, no distractions. Just you and your ideas.
+A skill teaches an agent one task. It is a folder with a \`SKILL.md\` file in it.
 
-### Your next great document starts here
+1. Choose **New → Skill** and give it a name.
+2. Say what it does **and when to use it**. Agents choose a skill by its description.
+3. Write the steps and rules. Leave out what a capable model already knows.
+4. Move long detail into \`references/\`, so it is read only when needed.
 
-- **Write naturally.** Use simple Markdown to format your thoughts.
-- **Bring your files.** Upload several documents at once, or drag them into this window.
-- **Find your focus.** Switch between editor, split, and preview views.
-- **Make it yours.** Choose a theme and a text size that feels right.
+## Check it
 
-> The secret of getting ahead is getting started.
+Open **Agent → Check** to see problems as you type, such as a name that is not allowed or a link to a missing file. This runs in your browser and needs no key.
 
-## A few things you can do
+## Get help and test
 
-| Feature | Ready to go |
+Connect a model with your own API key, then use:
+
+| Tab | What it does |
 | :--- | :--- |
-| Live Markdown preview | ✓ |
-| Multiple documents | ✓ |
-| Tables & task lists | ✓ |
-| Download your work | ✓ |
+| Assist | Drafts, improves or reviews your text. You approve every change. |
+| Test | Fills in a prompt, or tries a skill on a sample request. |
 
-### A small checklist
+Nothing is sent until you press a button, and it goes straight to the provider you chose.
 
-- [x] Find a quiet place to write
-- [x] Open a fresh page
-- [ ] Put your next idea into words
+## Where your files live
 
-\`\`\`javascript
-const idea = "Something worth sharing";
-const nextStep = () => startWriting(idea);
-\`\`\`
+- **In a folder.** In Chrome and Edge, open a folder to edit its files and save them back.
+- **In this browser.** Everything else is kept here between visits. Download a copy of anything important.
 
----
-
-Made for your words. Built to stay out of their way.
+> Try it: switch between Editor, Split and Preview at the top of the page.
 `;
