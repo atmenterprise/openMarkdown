@@ -1,36 +1,81 @@
-/** The short guide opened from the home screen. */
-export const welcomeMarkdown = `# A short guide
+/** The guide as a document to read. The interactive version is in guides.ts. */
+export const welcomeMarkdown = `# Welcome to openMarkdown
 
-**openMarkdown** is a place to write files for AI agents, and any other Markdown.
+**openMarkdown** is a place to write files for AI agents, and any other Markdown. This page explains each kind of file. To learn by doing, choose **Interactive guide** on the start page or under **Settings & About**.
 
-## Write a skill
+## What do you want to write?
 
-A skill teaches an agent one task. It is a folder with a \`SKILL.md\` file in it.
+| You want to… | Start with |
+| :--- | :--- |
+| Teach an agent a task it can use whenever it fits | Skill |
+| Ask a model the same kind of thing many times | Prompt |
+| Tell coding agents how your repository works | Agent instructions |
+| Give a main agent a specialist to hand work to | Subagent |
+| Write notes, docs or anything else | Blank document |
 
-1. Choose **New → Skill** and give it a name.
+## Skill
+
+A skill is a folder with a \`SKILL.md\` file in it.
+
+1. Choose **New → Skill** and give it a name in lowercase, with hyphens.
 2. Say what it does **and when to use it**. Agents choose a skill by its description.
 3. Write the steps and rules. Leave out what a capable model already knows.
 4. Move long detail into \`references/\`, so it is read only when needed.
 
-## Check it
+Without a folder on disk, a skill is kept as a draft. Download it as a ZIP, or save it to a folder in Chrome and Edge.
 
-Open **Agent → Check** to see problems as you type, such as a name that is not allowed or a link to a missing file. This runs in your browser and needs no key.
+## Prompt
 
-## Get help and test
+A prompt is text you reuse. Mark the parts that change with variables:
 
-Connect a model with your own API key, then use:
+\`\`\`text
+Summarise this ticket for {{audience}}:
 
-| Tab | What it does |
-| :--- | :--- |
-| Assist | Drafts, improves or reviews your text. You approve every change. |
-| Test | Fills in a prompt, or tries a skill on a sample request. |
+{{ticket}}
+\`\`\`
 
-Nothing is sent until you press a button, and it goes straight to the provider you chose.
+State the task, the input, the rules and the format of the reply. Say what to do when something is missing, so the model does not guess.
+
+## Agent instructions
+
+\`AGENTS.md\` and \`CLAUDE.md\` tell coding agents how to work in a repository. Keep them short and exact:
+
+- the commands to install, test and lint
+- where things live
+- rules that can be checked, not "write good code"
+- what to ask about first
+
+## Subagent
+
+A subagent has a description that says when work should go to it, then its own instructions. Give it one job, clear limits and a list of what to report back.
+
+## Blank document
+
+Use the toolbar or type Markdown yourself. Switch between **Editor**, **Split** and **Preview** at the top of the page.
+
+- [x] Headings, lists, tables and checklists
+- [ ] Your own words
+
+## Check, Assist and Test
+
+Open **Agent** at the top of the page.
+
+| Tab | What it does | Needs a model |
+| :--- | :--- | :--- |
+| Check | Finds problems as you type, with fixes for some | No |
+| Assist | Drafts, improves or reviews your text. You approve every change. | Yes |
+| Test | Fills in a prompt, or tries a file on a sample request | Yes |
+
+Connect a model by signing in with OpenRouter, or use one on your own computer. You can also paste an API key, but that is less safe. The connection ends when you reload or close the page. Nothing is sent until you press a button, and it goes straight to the service you chose. A test is one reply: scripts and tools do not run.
 
 ## Where your files live
 
-- **In a folder.** In Chrome and Edge, open a folder to edit its files and save them back.
+- **On your computer.** In Chrome and Edge, open a file or folder to edit it here and save it back. Changes made by other programs appear here too.
 - **In this browser.** Everything else is kept here between visits. Download a copy of anything important.
 
-> Try it: switch between Editor, Split and Preview at the top of the page.
+## Share and connect
+
+- **Share** makes a read-only link that holds the document itself. Anyone with the link can read it.
+- **Export** downloads Markdown, plain text, PDF, Word or HTML.
+- **Agent bridge**, under **Settings & About**, lets coding agents on your computer read and edit the open document. You can undo their edits.
 `;

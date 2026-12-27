@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import { forgetConnection, loadConnection, saveConnection } from '../lib/ai/credentials';
+import { forgetChoice, loadChoice, saveChoice } from '../lib/ai/credentials';
 import type { Connection } from '../lib/ai/types';
 
-/** The model the user connected, if any. The key is read once and then lives in this state. */
+/** The model the user connected, if any. The key exists only in this state, so a reload forgets it. */
 export function useModelConnection() {
-  const [state, setState] = useState(loadConnection);
+  const [connection, setConnection] = useState<Connection | null>(null);
+  /** Last provider and model, to make reconnecting quick. */
+  const [choice, setChoice] = useState(loadChoice);
   return {
-    connection: state?.connection ?? null,
-    remembered: state?.remembered ?? false,
-    connect: (connection: Connection, remember: boolean) => {
-      const stored = saveConnection(connection, remember);
-      setState({ connection, remembered: remember && stored });
-      return stored;
+    connection,
+    choice,
+    connect: (next: Connection) => {
+      setConnection(next);
+      setChoice(next);
+      saveChoice(next);
     },
     disconnect: () => {
-      forgetConnection();
-      setState(null);
+      setConnection(null);
+      setChoice(null);
+      forgetChoice();
     },
   };
 }

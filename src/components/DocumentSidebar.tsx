@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, Bot, Building2, ChevronDown, ChevronsUpDown, Coffee, Files, FolderPlus, HardDrive, House, KeyRound, LockKeyhole, Mail, Monitor, MonitorDown, PanelLeftClose,
+  ArrowUpRight, BookOpenText, Bot, Building2, ChevronDown, ChevronsUpDown, Coffee, Files, FolderPlus, HardDrive, House, KeyRound, LockKeyhole, Mail, Monitor, MonitorDown, PanelLeftClose,
   Plus, Scale, Settings, ShieldCheck, Upload, X,
 } from 'lucide-react';
 import Brand from './Brand';
@@ -44,6 +44,7 @@ type Props = {
   modelName: string | undefined;
   onConnectModel: () => void;
   onAgentBridge: () => void;
+  onGuide: () => void;
   onLegal: (section: LegalSection) => void;
   onSubscribe: () => void;
   /** Present when the browser offers to install the app. */
@@ -66,7 +67,7 @@ const bridgeBadge: Record<BridgeStatus, { label: string; dot: string } | null> =
  */
 export default function DocumentSidebar({
   tabs, activeId, linkedIds, importing, bridgeStatus, documentsOpen, onToggleDocuments, folders, drafts, onHome,
-  onSelect, onRename, onClose, onCreate, onOpenFiles, onOpenFolder, modelName, onConnectModel, onAgentBridge, onLegal, onSubscribe, onInstall, onCollapse,
+  onSelect, onRename, onClose, onCreate, onOpenFiles, onOpenFolder, modelName, onConnectModel, onAgentBridge, onGuide, onLegal, onSubscribe, onInstall, onCollapse,
 }: Props) {
   const badge = bridgeBadge[bridgeStatus];
   const empty = !tabs.length && !folders.length && !drafts.length;
@@ -169,7 +170,7 @@ export default function DocumentSidebar({
         <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-[max(var(--radix-dropdown-menu-trigger-width),16rem)]">
           <DropdownMenuLabel>AI</DropdownMenuLabel>
           <DropdownMenuItem onSelect={onConnectModel}>
-            <KeyRound aria-hidden="true"/><span className="shrink-0">Model and API key</span>
+            <KeyRound aria-hidden="true"/><span className="shrink-0">AI model</span>
             <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted">{modelName ?? 'Not connected'}</span>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onAgentBridge}>
@@ -181,6 +182,7 @@ export default function DocumentSidebar({
 
           <DropdownMenuSeparator/>
           <DropdownMenuLabel>App</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={onGuide}><BookOpenText aria-hidden="true"/>Interactive guide</DropdownMenuItem>
           {onInstall && <DropdownMenuItem onSelect={onInstall}><MonitorDown aria-hidden="true"/>Install app</DropdownMenuItem>}
           <DropdownMenuItem asChild><a href={'./' + localFilesHash}><Monitor aria-hidden="true"/>{desktopSetupLabel}</a></DropdownMenuItem>
 

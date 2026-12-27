@@ -260,7 +260,7 @@ export default function MarkdownEditor({ value, fontSize, onChange, ref }: Props
       <Button onClick={closeInsert}>Cancel</Button>
       {addressError && <span id={formId + '-error'} className="basis-full text-xs text-red-600 dark:text-red-400" role="alert">{addressError}</span>}
     </form>}
-    <div className="relative flex min-h-0 flex-1">
+    <div className="relative flex min-h-20 flex-1">
       <textarea ref={textarea} aria-label="Markdown editor" spellCheck={false} value={value} placeholder="Write here, then use the toolbar to format your text." style={{ fontSize }}
         className="size-full resize-none bg-transparent px-6 pt-6 pb-16 font-mono leading-[1.8] text-ink [tab-size:2] outline-none placeholder:text-muted/70 md:px-8"
         onChange={event => {

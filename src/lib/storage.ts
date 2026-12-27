@@ -18,7 +18,11 @@ export const storageKeys = {
   /** 'workspace' or 'home': which one this browser tab shows after a reload. Only for readSession/writeSession. */
   screen: 'openmarkdown_screen',
   agentPanelWidth: 'openmarkdown_agent_panel_width',
-  /** The user's model provider and API key. Only for readPrivate/writePrivate: readStored would hand it on to localStorage. */
+  /** 'dismissed' once the user has closed the notice about documents at the old address. */
+  recoveryNotice: 'openmarkdown_recovery_notice',
+  /** Provider, address and model used last. Never the key, which is not stored at all. */
+  modelChoice: 'openmarkdown_model_choice',
+  /** Where earlier versions could save an API key. Only ever removed. */
   modelConnection: 'openmarkdown_model_connection',
 } as const;
 
@@ -49,32 +53,9 @@ export function writeSession(key: string, value: string) {
   try { sessionStorage.setItem(key, value); } catch { /* A reload then shows the start page again. */ }
 }
 
-/*
- * Secrets. Kept in sessionStorage (gone when the tab closes) unless the user asks to be remembered, and
- * never in both places. Do not use readStored/writeStored for them: those move values into localStorage.
- */
-const stores = [() => sessionStorage, () => localStorage];
-
-export function readPrivate(key: string): { value: string; remembered: boolean } | null {
-  for (const [index, store] of stores.entries()) {
-    try {
-      const value = store().getItem(key);
-      if (value !== null) return { value, remembered: index === 1 };
-    } catch { /* Storage may be blocked by browser settings. */ }
-  }
-  return null;
-}
-
-export function writePrivate(key: string, value: string, remember: boolean): boolean {
-  clearPrivate(key);
-  try {
-    stores[Number(remember)]().setItem(key, value);
-    return true;
-  } catch { return false; }
-}
-
-export function clearPrivate(key: string) {
-  for (const store of stores) {
-    try { store().removeItem(key); } catch { /* Nothing was stored there. */ }
+/** Remove a value from both stores, whichever version of the app put it there. */
+export function removeStored(key: string) {
+  for (const store of [() => sessionStorage, () => localStorage]) {
+    try { store().removeItem(key); } catch { /* Storage may be blocked by browser settings. */ }
   }
 }

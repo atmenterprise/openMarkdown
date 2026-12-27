@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, BookOpenText, FileText, Folder, FolderOpen, KeyRound, Palette, Sparkles, Upload } from 'lucide-react';
 import Brand from './Brand';
+import RecoveryNotice from './RecoveryNotice';
 import { kindIcons } from './templateIcons';
 import Button from './ui/Button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/DropdownMenu';
@@ -55,8 +56,7 @@ function SkillPreview() {
 export default function HomeScreen({ recent, importing, modelName, themeItems, onCreate, onOpenFiles, onOpenFolder, onOpenGuide, onSelect, onOpenWorkspace, onConnectModel, onLegal }: Props) {
   return <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-bg">
     <header className="flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-8">
-      {/* The page shows the logo itself just below, so only the name goes here. */}
-      <Brand mark={false}/>
+      <Brand/>
       <div className="flex items-center gap-1">
         <Button variant="subtle" onClick={onConnectModel} aria-label={modelName ? `Connected model: ${modelName}` : 'Connect a model'} className="max-sm:w-8 max-sm:px-0">
           <KeyRound aria-hidden="true"/><span className="max-w-44 truncate max-sm:hidden">{modelName ?? 'Connect a model'}</span>
@@ -70,9 +70,9 @@ export default function HomeScreen({ recent, importing, modelName, themeItems, o
     </header>
 
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 pt-4 pb-10 sm:px-8">
+      <RecoveryNotice/>
       <div className="flex flex-col items-center text-center">
-        <img src="./favicon.svg?v=2" alt="" className="size-14 rounded-[13px] shadow-soft sm:size-16 sm:rounded-[15px]"/>
-        <h1 className="mt-6 text-[32px] leading-tight font-semibold tracking-[-0.03em] text-balance sm:text-5xl">What are you building?</h1>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] text-balance sm:text-5xl">What are you building?</h1>
         <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-balance text-muted sm:text-base">Write, check and test the files that guide AI agents. Pick a starting point and we’ll set up the structure.</p>
       </div>
 
@@ -135,7 +135,7 @@ export default function HomeScreen({ recent, importing, modelName, themeItems, o
     <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border px-5 py-4 text-xs text-muted sm:px-8">
       <p>Free and private. We never receive your files.</p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="button" className={`${footerLink} inline-flex items-center gap-1.5`} onClick={onOpenGuide}><BookOpenText className="size-3.5" aria-hidden="true"/>Read the short guide</button>
+        <button type="button" className={`${footerLink} inline-flex items-center gap-1.5`} onClick={onOpenGuide}><BookOpenText className="size-3.5" aria-hidden="true"/>Interactive guide</button>
         <button type="button" className={footerLink} onClick={() => onLegal('privacy')}>Privacy</button>
         <button type="button" className={footerLink} onClick={() => onLegal('disclaimer')}>Disclaimer</button>
         <a href={supportUrl} target="_blank" rel="noreferrer" className={`${footerLink} inline-flex items-center gap-1`}>{supportLabel}<ArrowUpRight className="size-3" aria-hidden="true"/></a>

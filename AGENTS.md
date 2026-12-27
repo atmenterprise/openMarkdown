@@ -36,12 +36,16 @@ src/
   views/            Full screens chosen by the router.
     Workspace.tsx           Editor/preview workspace (tabs, import, export, share).
     SharedDocumentView.tsx  Read-only view for #share=… links.
+    SignInCallbackView.tsx  What the OpenRouter popup shows on its way back.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
     HomeScreen.tsx          Full-screen start page ("What are you building?"), shown on a new visit and when nothing is open.
     EmptyWorkspace.tsx      Editor area while folders are open but no document is.
     NewProjectDialog.tsx    Name, options and destination for a template.
-    ConnectModelDialog.tsx  Provider, API key and model.
+    GuideDialog.tsx         Choose a lesson of the interactive guide, or read Welcome.md instead.
+    GuideBar.tsx            The lesson's current step, above its practice document.
+    ConnectModelDialog.tsx  Sign in, local server or pasted key, then the model.
+    RecoveryNotice.tsx      Start-page link to documents left at the site's old address.
     SkillDetails.tsx        Form over a skill's or subagent's frontmatter; the text stays the source of truth.
     FrontmatterCard.tsx     Read-only frontmatter above a preview, outside the exported article.
     DraftProject.tsx        Sidebar section for a skill that exists only in this browser.
@@ -71,7 +75,8 @@ src/
     projectFiles.ts   Create files in a folder (never overwriting) and ZIP them.
     lineDiff.ts       Line diff for proposed changes; hosts they add.
     ai/               providers.ts is the entry (openProvider); anthropic.ts, openaiCompatible.ts and sse.ts talk
-                      to models; credentials.ts keeps the key; errors.ts explains failures in plain words.
+                      to models; openrouterSignIn.ts gets a key by sign-in; credentials.ts has the
+                      rules for keys and addresses; errors.ts explains failures in plain words.
     agentBridge.ts    WebSocket client for openmarkdown-mcp (opt-in, backoff, request handling).
     markdownOutline.ts Heading list and fuzzy heading lookup (scroll_to_heading).
     markdownEditing.ts Pure text transforms for the toolbar, plus diffText/mapOffset.
@@ -79,7 +84,8 @@ src/
     subscription.ts   Product-updates signup: Formspree endpoint, Substack link, submitSubscription().
     cn.ts             `cn()`: merges Tailwind class names (clsx + tailwind-merge).
     export/           index.ts is the public entry; pdf.ts and word.ts are lazy-loaded.
-  content/          templates.ts (new files), assistPrompts.ts (what models are asked), welcome.ts (short guide).
+  content/          templates.ts (new files), guides.ts (interactive lessons), welcome.ts (the guide as a
+                    document), assistPrompts.ts (what models are asked).
   styles/           index.css (Tailwind entry, theme tokens), markdownPreview.css (rendered Markdown;
                     shared with HTML export, so plain CSS with no Tailwind).
   types/            Shared types (index.ts) and ambient `.d.ts` declarations, including the
@@ -97,7 +103,7 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    analytics, or third-party scripts. One exception is the opt-in agent bridge, which
    talks only to `ws://127.0.0.1` (see rule 9), and the opt-in "Subscribe for updates" form
    (`lib/subscription.ts`), which posts only what the user types into it to the Apps That Matter list. The other exception is a model
-   the user connected with their own key (rule 12). Sharing works by putting the document into the URL
+   the user connected (rule 12). Sharing works by putting the document into the URL
    fragment (`#share=v1.…`), which browsers never send to the server.
 2. **Hash routing.** The site is served from a sub-path on GitHub Pages (`base: './'` in
    `vite.config.ts`). Add routes as hash constants in `lib/siteRoutes.ts` and branch on them in
@@ -159,18 +165,27 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
    `accent`; `asChild` to style a link), `Dialog`, `DropdownMenu` and `Tooltip` from
    `components/ui` before adding new primitives. Icons come from `lucide-react`, imported by name
    so they tree-shake.
-12. **Connected models.** The user brings an API key; there is no key of ours and no proxy.
+12. **Connected models.** The user signs in with OpenRouter, runs a local model or, as a last resort, pastes an
+   API key; there is no key of ours and no proxy.
    - Send a request only from a click, next to text that names the provider, the model and every file included.
-   - Handle keys only in `lib/ai/credentials.ts`: session storage by default, local storage if the user chose
-     "Remember". Never use `readStored`/`writeStored` for them (those copy session values to local storage), and
-     never put a key in a share link, export, log, error message or the MCP bridge.
+   - A key lives only in the state of `useModelConnection`. Never write one to any browser storage, encrypted or not,
+     and never put one in a share link, export, log, error message or the MCP bridge. `modelChoice` stores the
+     provider, address and model only.
    - A key belongs to one address. Changing the provider or address clears it.
+   - Sign-in (`lib/ai/openrouterSignIn.ts`) uses a popup, because leaving the page would drop open folders.
    - Load the Anthropic SDK with `import()`. Every other provider uses the small client in `openaiCompatible.ts`.
    - Never switch models silently: a test must show the model the user picked.
    - Show model output through `ModelMarkdown`, which loads no images; a prompt injection could otherwise leak
      text through an image address. Show proposed edits as a diff and apply them only when the user accepts.
 13. **Keys of siblings.** The editor, skill form and agent panel are each keyed by document. Siblings need
    different keys (`details-${id}`), or React keeps stale copies on screen.
+14. **Interactive guide.** A lesson works on a real tab; its progress is that tab's `practice` field, so it survives a
+   reload. `done` must be false on the untouched practice file and true after the step's `example`
+   (`tests/guides.test.mjs`). Steps that need a model must say so and can be skipped. When a feature
+   or a template changes, update `content/guides.ts` and `content/welcome.ts` too.
+15. **Content security policy.** `vite.config.ts` adds it to builds, not to the dev server, so check a change that loads
+   anything new with `npm run build && npx vite preview`. Never allow inline or third-party scripts. Fonts are
+   bundled. Plain HTTP is allowed only to the local hosts `parseBaseUrl` accepts; change both together.
 
 ## Code conventions
 
@@ -202,7 +217,7 @@ public/             Files served verbatim (manifest, icons, guide screenshots).
 
 ## Deployment
 
-`.github/workflows/deploy.yml` runs `npm ci`, `npm run check` and `npm run build` on pushes to `main`
+`.github/workflows/deploy.yml` (actions pinned to commits; only its deploy job may write) runs `npm ci`, `npm run check` and `npm run build` on pushes to `main`
 and on pull requests, and publishes `dist/` to the `gh-pages` branch on pushes to `main`.
 Never commit `dist/`.
 

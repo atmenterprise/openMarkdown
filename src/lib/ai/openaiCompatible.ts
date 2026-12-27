@@ -5,6 +5,9 @@ import type { Connection, Provider } from './types';
 
 /** Models OpenAI lists that cannot hold a text conversation. */
 const notChat = /embedding|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|sora|babbage|davinci|instruct/i;
+/** The same for Gemini, whose list also names each model `models/…`. */
+const notGeminiChat = /embedding|imagen|image|veo|lyria|tts|audio|live|aqa/i;
+const names = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Gemini' };
 
 const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 
@@ -17,7 +20,7 @@ function errorDetail(body: string) {
 }
 
 export function openaiCompatible({ provider, baseUrl, key, model }: Connection): Provider {
-  const name = provider === 'openai' ? 'OpenAI' : new URL(baseUrl).host;
+  const name = provider in names ? names[provider as keyof typeof names] : new URL(baseUrl).host;
 
   async function send(path: string, init: RequestInit) {
     let response: Response;
@@ -39,8 +42,10 @@ export function openaiCompatible({ provider, baseUrl, key, model }: Connection):
   return {
     async listModels(signal) {
       const body = record(await (await send('/models', { signal })).json().catch(() => null));
-      const ids = (Array.isArray(body.data) ? body.data : []).map(item => record(item).id).filter((id): id is string => typeof id === 'string');
-      return ids.filter(id => provider !== 'openai' || !notChat.test(id)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(id => ({ id, label: id }));
+      const ids = (Array.isArray(body.data) ? body.data : []).map(item => record(item).id).filter((id): id is string => typeof id === 'string')
+        .map(id => provider === 'gemini' ? id.replace(/^models\//, '') : id);
+      const skip = provider === 'openai' ? notChat : provider === 'gemini' ? notGeminiChat : null;
+      return ids.filter(id => !skip?.test(id)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(id => ({ id, label: id }));
     },
     async chat({ system, messages, signal, onText }) {
       const response = await send('/chat/completions', {

@@ -12,6 +12,8 @@ import ConnectModelDialog from '../components/ConnectModelDialog';
 import DocumentSidebar from '../components/DocumentSidebar';
 import EmptyWorkspace from '../components/EmptyWorkspace';
 import FrontmatterCard from '../components/FrontmatterCard';
+import GuideBar from '../components/GuideBar';
+import GuideDialog from '../components/GuideDialog';
 import HomeScreen from '../components/HomeScreen';
 import LegalDialog from '../components/LegalDialog';
 import SubscribeDialog from '../components/SubscribeDialog';
@@ -28,6 +30,8 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from '../components/ui/DropdownMenu';
 import { Tooltip, TooltipProvider } from '../components/ui/Tooltip';
+import { guideAt, guides, practiceFolder } from '../content/guides';
+import { templates } from '../content/templates';
 import { welcomeMarkdown } from '../content/welcome';
 import { useAgentBridge } from '../hooks/useAgentBridge';
 import { useFolders } from '../hooks/useFolders';
@@ -58,7 +62,7 @@ import type { FolderDirectory, FolderFile } from '../lib/folderTree';
 import type { TextEdit } from '../lib/frontmatter';
 import type { ProjectFile } from '../lib/projectFiles';
 import type { SharedDocument } from '../lib/shareLink';
-import type { LayoutMode, MarkdownTab, ThemeMode } from '../types';
+import type { GuideProgress, LayoutMode, MarkdownTab, ThemeMode } from '../types';
 
 function readSaved<T,>(key: string, fallback: T): T {
   try { const value = readStored(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; }
@@ -163,6 +167,7 @@ export default function Workspace() {
   const [panelTab, setPanelTab] = useState<AgentTab>('check');
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [creating, setCreating] = useState<{ template: TemplateId; destination: string } | null>(null);
+  const [guideDialog, setGuideDialog] = useState(false);
   const [connecting, setConnecting] = useState(false);
   /** Draft files waiting for the user to confirm that they should be deleted for good. */
   const [deleting, setDeleting] = useState<{ ids: string[]; label: string } | null>(null);
@@ -253,17 +258,32 @@ export default function Workspace() {
     tabsRef, linksRef, setTabs, setLinks, selectTab: setActiveId, notify, setBusy: setImporting, showSidebar,
   });
 
-  const addTabs = (files: ProjectFile[], draftProject?: string) => {
-    const added = files.map((file): MarkdownTab => ({ id: crypto.randomUUID(), name: file.path.split('/').at(-1)!, content: file.content, isDirty: false,
-      ...(draftProject ? { path: file.path, draftProject } : {}) }));
+  const addTabs = (files: ProjectFile[], draftProject?: string, practice?: GuideProgress) => {
+    const added = files.map((file, index): MarkdownTab => ({ id: crypto.randomUUID(), name: file.path.split('/').at(-1)!, content: file.content, isDirty: false,
+      ...(draftProject ? { path: file.path, draftProject } : {}), ...(practice && index === 0 ? { practice } : {}) }));
     setTabs(prev => [...prev, ...added]);
     setActiveId(added[0].id);
   };
-  const openGuide = () => {
-    const open = tabs.find(tab => tab.name === 'Welcome.md');
+  const readGuide = () => {
+    setGuideDialog(false);
+    // Compare the text, not the name: a copy saved by an earlier version, or edited since, is not this guide.
+    const open = tabs.find(tab => tab.content === welcomeMarkdown);
     if (open) setActiveId(open.id);
     else addTabs([{ path: 'Welcome.md', content: welcomeMarkdown }]);
   };
+  /** Continue a lesson, or start it with a fresh practice document. */
+  const startGuide = (guide: TemplateId) => {
+    setGuideDialog(false);
+    // On a phone, half the height is too little for a skill's form and its text.
+    if (window.matchMedia('(max-width: 767px)').matches) setLayout('editor');
+    else if (layout === 'preview') setLayout('split');
+    const open = tabs.find(tab => tab.practice?.guide === guide);
+    if (open) { setActiveId(open.id); return; }
+    let folder = practiceFolder;
+    for (let number = 2; tabs.some(tab => tab.draftProject && tab.path?.split('/')[0] === folder); number++) folder = `${practiceFolder}-${number}`;
+    addTabs(guides[guide].files(folder), guide === 'skill' ? crypto.randomUUID() : undefined, { guide, step: 0 });
+  };
+  const setPractice = (id: string, practice: GuideProgress | undefined) => setTabs(prev => prev.map(tab => tab.id === id ? { ...tab, practice } : tab));
   const startCreating = (template: TemplateId, destination?: string) => {
     const writable = folders.filter(folder => folder.tree.handle);
     setCreating({ template, destination: destination ?? writable[0]?.id ?? 'draft' });
@@ -711,6 +731,18 @@ export default function Workspace() {
     kind={kind} name={documentLabel({ name: active.name, path: activePath })} source={source} checks={checks} connection={model.connection} files={companions}
     getSelection={getEditorSelection} onConnect={() => setConnecting(true)} onReveal={reveal} onCreateFile={createMissing}
     onEdit={edit => { if (checkedSource === source) editActive(edit); }} onApply={edit => editActive(edit, true)}/>;
+  // The lesson stays in view while the user looks at another file of the practice skill.
+  const practiceTab = active && (active.practice ? active : draftTabs?.find(tab => tab.practice));
+  const lesson = guideAt(practiceTab?.practice);
+  const practice = practiceTab?.practice;
+  const lessonAnchor = lesson?.step.anchor ? source.indexOf(lesson.step.anchor) : -1;
+  const guideBar = practiceTab && practice && lesson && !fullScreen && <GuideBar label={practice.guide === 'document' ? 'Editor' : templates[practice.guide].label}
+    step={lesson.step} index={lesson.index} total={lesson.guide.steps.length} done={lesson.step.done?.({ source: checkedSource, checks }) ?? false}
+    onReturn={practiceTab.id === active.id ? undefined : () => setActiveId(practiceTab.id)}
+    onStep={step => setPractice(practiceTab.id, { ...practice, step })} onTool={tool => { setPanelTab(tool); setPanelOpen(true); }}
+    onShow={lessonAnchor < 0 ? undefined : () => reveal(lessonAnchor)}
+    onExample={() => { const text = lesson.step.example?.(source, directory.split('/').at(-1) ?? ''); if (text !== undefined) editActive({ start: 0, end: source.length, text }, true); }}
+    onCreate={() => startCreating(practice.guide)} onExit={() => setPractice(practiceTab.id, undefined)}/>;
   const destinations: Destination[] = [
     ...folders.filter(folder => folder.tree.handle).map(folder => ({ id: folder.id, label: `Folder: ${folder.tree.root.name}`, prefix: (template: TemplateId) => newFilePrefix(folder.tree.root, template) })),
     ...(canWriteFolders() ? [{ id: 'pick', label: 'Choose a folder…', prefix: () => '' }] : []),
@@ -777,12 +809,12 @@ export default function Workspace() {
         onChange={e => { const tree = treeFromFiles(Array.from(e.target.files ?? [])); if (tree) addFolder(tree); e.target.value = ''; }}/>
 
       {showHome ? <HomeScreen recent={[...tabs].reverse().sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId))} importing={importing} modelName={model.connection?.model} themeItems={themeItems}
-        onCreate={template => startCreating(template)} onOpenFiles={() => void openFiles()} onOpenFolder={() => void openFolder()} onOpenGuide={openGuide} onSelect={setActiveId}
+        onCreate={template => startCreating(template)} onOpenFiles={() => void openFiles()} onOpenFolder={() => void openFolder()} onOpenGuide={() => setGuideDialog(true)} onSelect={setActiveId}
         onOpenWorkspace={tabs.length || folders.length ? () => setHome(false) : undefined} onConnectModel={() => setConnecting(true)} onLegal={setLegalSection}/> : <>
       <aside className={cn('relative hidden shrink-0 border-r border-border bg-sidebar md:block', (!sidebarOpen || fullScreen) && 'md:hidden')} style={{ width: sidebarWidth }} aria-label="Sidebar">
         <DocumentSidebar {...sidebarProps} onSelect={setActiveId} onHome={() => setHome(true)} onCreate={template => startCreating(template)} onConnectModel={() => setConnecting(true)} drafts={draftSections(false)} onOpenFiles={() => void openFiles()}
           onOpenFolder={() => void openFolder()} folders={folderSections(false)} onInstall={install}
-          onAgentBridge={() => setAgentDialog(true)} onLegal={setLegalSection} onSubscribe={() => setSubscribeDialog(true)} onCollapse={() => setSidebarOpen(false)}/>
+          onGuide={() => setGuideDialog(true)} onAgentBridge={() => setAgentDialog(true)} onLegal={setLegalSection} onSubscribe={() => setSubscribeDialog(true)} onCollapse={() => setSidebarOpen(false)}/>
         <SidebarResizer width={sidebarWidth} min={sidebarWidths.min} max={sidebarWidths.max} defaultWidth={sidebarWidths.default} onResize={setSidebarWidth}/>
       </aside>
       <Dialog open={mobileNav} onOpenChange={setMobileNav}>
@@ -791,7 +823,7 @@ export default function Workspace() {
           <DocumentSidebar {...sidebarProps} onSelect={fromDrawer(setActiveId)} onHome={fromDrawer(() => setHome(true))} onCreate={fromDrawer((template: TemplateId) => startCreating(template))}
             onConnectModel={fromDrawer(() => setConnecting(true))} drafts={draftSections(true)} onOpenFiles={fromDrawer(() => void openFiles())}
             onOpenFolder={fromDrawer(() => void openFolder())} folders={folderSections(true)} onInstall={install && fromDrawer(install)}
-            onAgentBridge={fromDrawer(() => setAgentDialog(true))} onLegal={fromDrawer(setLegalSection)} onSubscribe={fromDrawer(() => setSubscribeDialog(true))}/>
+            onGuide={fromDrawer(() => setGuideDialog(true))} onAgentBridge={fromDrawer(() => setAgentDialog(true))} onLegal={fromDrawer(setLegalSection)} onSubscribe={fromDrawer(() => setSubscribeDialog(true))}/>
         </SheetContent>
       </Dialog>
 
@@ -903,8 +935,10 @@ export default function Workspace() {
           </div>
         </div>}
 
+        {guideBar}
+
         {active ? <div className={cn('grid min-h-0 flex-1', layout === 'split' && !fullScreen ? 'grid-rows-2 md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1')}>
-          <section aria-label="Markdown" className={cn('flex min-h-0 min-w-0 flex-col bg-editor', layout === 'split' && 'border-b border-border md:border-r md:border-b-0', (layout === 'preview' || fullScreen) && 'hidden')}>
+          <section aria-label="Markdown" className={cn('flex min-h-0 min-w-0 flex-col overflow-hidden bg-editor', layout === 'split' && 'border-b border-border md:border-r md:border-b-0', (layout === 'preview' || fullScreen) && 'hidden')}>
             {(kind === 'skill' || kind === 'subagent') && <SkillDetails key={`details-${active.id}`} kind={kind} source={source} open={detailsOpen} onToggle={() => setDetailsOpen(open => !open)} onEdit={editActive} onReveal={reveal}/>}
             <MarkdownEditor ref={editor} key={active.id} value={active.content} fontSize={fontSize} onChange={content => setTabs(prev => prev.map(tab => tab.id === active.id && tab.content !== content ? { ...tab, content, isDirty: true } : tab))}/>
           </section>
@@ -942,7 +976,8 @@ export default function Workspace() {
       </>}
 
       {creating && <NewProjectDialog template={creating.template} destinations={destinations} initialDestination={creating.destination} onCreate={createProject} onClose={() => setCreating(null)}/>}
-      {connecting && <ConnectModelDialog connection={model.connection} remembered={model.remembered} onConnect={model.connect} onDisconnect={model.disconnect} onClose={() => setConnecting(false)}/>}
+      <GuideDialog open={guideDialog} started={new Set(tabs.flatMap(tab => tab.practice ? [tab.practice.guide] : []))} onStart={startGuide} onRead={readGuide} onClose={() => setGuideDialog(false)}/>
+      {connecting && <ConnectModelDialog connection={model.connection} choice={model.choice} onConnect={model.connect} onDisconnect={model.disconnect} onClose={() => setConnecting(false)}/>}
       <Dialog open={deleting !== null} onOpenChange={open => { if (!open) setDeleting(null); }}>
         <DialogContent title="Delete draft?" footer={<>
           <DialogClose asChild><Button>Keep it</Button></DialogClose>

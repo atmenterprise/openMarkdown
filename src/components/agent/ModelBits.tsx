@@ -23,7 +23,7 @@ export function ConnectPrompt({ purpose, onConnect }: { purpose: string; onConne
   return <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
     <span className="mb-1 grid size-10 place-items-center rounded-xl border border-border bg-bg text-muted"><KeyRound className="size-4" aria-hidden="true"/></span>
     <h3 className="text-sm font-medium">Connect a model</h3>
-    <p className="max-w-64 text-[13px] text-muted">{purpose} Bring your own key from Claude, OpenAI or a compatible service.</p>
+    <p className="max-w-64 text-[13px] text-muted">{purpose} Sign in with OpenRouter, or use a model on your computer.</p>
     <Button variant="primary" className="mt-2" onClick={onConnect}>Connect</Button>
   </div>;
 }

@@ -14,8 +14,9 @@ export function explainFailure(provider: string, status: number | undefined, det
   const said = detail.trim() ? ` ${provider} said: “${detail.trim().slice(0, 300)}”` : '';
   const message = (() => {
     if (status === undefined) return `Could not reach ${provider}. Check your connection. If this is your own server, it must allow requests from ${globalThis.location?.origin ?? 'this site'}.`;
-    if (/credit balance|insufficient_quota|exceeded your current quota/i.test(detail) || status === 402) return `Your ${provider} account has no credit left. Add credit with ${provider}, then try again.`;
-    if (status === 401) return `${provider} did not accept the API key. Check it and connect again.`;
+    if (/credit balance|insufficient_quota/i.test(detail) || status === 402) return `Your ${provider} account has no credit left. Add credit with ${provider}, then try again.`;
+    // Gemini answers 400 to a wrong key.
+    if (status === 401 || (status === 400 && /valid API key|API key not valid/i.test(detail))) return `${provider} did not accept the API key. Check it and connect again.`;
     if (status === 403) return `This API key may not use that model or feature.${said}`;
     if (status === 404) return `${provider} does not know that model or address. Choose another model.${said}`;
     if (status === 413) return 'The text is too long for this request. Send a shorter document or fewer files.';

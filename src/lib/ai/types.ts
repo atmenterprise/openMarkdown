@@ -1,4 +1,4 @@
-export type ProviderId = 'anthropic' | 'openai' | 'custom';
+export type ProviderId = 'openrouter' | 'anthropic' | 'openai' | 'gemini' | 'custom';
 
 export type Connection = {
   provider: ProviderId;

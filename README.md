@@ -11,13 +11,14 @@
 ### For AI agent projects
 
 - **Start page**: Each visit opens with "What are you building?", with your recent documents one click away. **Home** in the sidebar brings it back.
+- **Interactive guide**: Learn by fixing a practice file. There is a short lesson for skills, prompts, agent instructions, subagents and the editor itself; steps tick themselves off as you do them, and the Check steps work without a key. Open it from the start page or **Settings & About**. The same advice is there as a document to read.
 - **Templates**: Start a skill (`SKILL.md`, with optional `references/` and `scripts/`), a prompt with `{{variables}}`, agent instructions (`AGENTS.md`, `CLAUDE.md`), a subagent or a blank document. In Chrome and Edge the files are created straight in a folder you choose, and existing files are never overwritten.
 - **Drafts**: In any browser, keep a new skill as a draft and download it as a ZIP. Chrome and Edge can also save it to a folder later.
 - **Skill details**: Edit a skill's name, description and other frontmatter in a form. Comments and field order in the file are kept.
 - **Check**: Finds problems as you type, such as an invalid name, a missing description or a link to a file that does not exist, with one-click fixes for some. It follows the [Agent Skills specification](https://agentskills.io/specification) and needs no key.
 - **Assist**: Ask a model to draft, improve, tighten or review a document. You see every change before you apply it, and can undo it afterwards.
 - **Test**: Fill in a prompt's variables, or try a skill on a sample request, and read the reply. This is one reply using the skill's text: scripts and tools do not run.
-- **Your own key**: Connect Claude, OpenAI or any OpenAI-compatible address (OpenRouter, Gemini, Ollama, LM Studio and others). Requests go from your browser straight to that provider, only when you press a button. Keys are forgotten when you close the tab unless you choose to remember them.
+- **Connect a model**: Sign in with OpenRouter, which makes a key with a spending limit and an end date, or use a model on your own computer (Ollama, LM Studio). Pasting a Claude, OpenAI, Gemini or compatible key is possible under **Advanced**, but providers advise against keys in a browser. Requests go from your browser straight to the service, only when you press a button. Keys are held in memory only: reloading or closing the page forgets them.
 
 ### For all your Markdown
 
@@ -133,7 +134,7 @@ The output is written to `dist/`, ready to be served from any static host. Pushe
 │   ├── lib/                 # Framework-free logic (storage, share links, editing, file sync, folder trees, skill checks, export)
 │   │   ├── ai/              # Model providers, key storage and streaming
 │   │   └── export/          # Markdown → md / txt / html / pdf / docx
-│   ├── content/             # Templates, model instructions and the short guide
+│   ├── content/             # Templates, model instructions, interactive lessons and the welcome document
 │   ├── styles/              # Tailwind entry and theme tokens; preview styles shared with HTML export
 │   └── types/               # Shared types and ambient module declarations
 ├── packages/

@@ -81,14 +81,14 @@ type Props = {
 export default function SkillDetails({ kind, source, open, onToggle, onEdit, onReveal }: Props) {
   const contentId = useId();
   const front = readFrontmatter(source);
-  return <section aria-label={kind === 'skill' ? 'Skill details' : 'Subagent details'} data-commit-on-save="" className="shrink-0 border-b border-border bg-surface">
+  return <section aria-label={kind === 'skill' ? 'Skill details' : 'Subagent details'} data-commit-on-save="" className="flex min-h-8 flex-col border-b border-border bg-surface">
     <button type="button" aria-expanded={open} aria-controls={open ? contentId : undefined} onClick={onToggle}
-      className="flex h-8 w-full cursor-pointer items-center gap-1.5 px-3 text-left text-xs font-medium text-muted hover:text-ink">
+      className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-1.5 px-3 text-left text-xs font-medium text-muted hover:text-ink">
       <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} aria-hidden="true"/>
       {kind === 'skill' ? 'Skill details' : 'Subagent details'}
       {!open && typeof front?.data?.name === 'string' && <span className="min-w-0 truncate font-mono font-normal">{front.data.name}</span>}
     </button>
-    {open && <div id={contentId} className="max-h-[45vh] overflow-y-auto px-3 pt-1 pb-3">
+    {open && <div id={contentId} className="max-h-[45vh] min-h-0 overflow-y-auto px-3 pt-1 pb-3">
       {front?.error
         ? <p className="text-[13px] text-muted">These details are not valid YAML, so the form is off until the text is fixed. <button type="button" onClick={() => onReveal(front.error!.offset)} className="cursor-pointer font-medium text-ink underline underline-offset-2">Go to the problem</button></p>
         : <div className="grid gap-2">{fields[kind].map(spec => <DetailField key={spec.key} spec={spec} value={front?.data?.[spec.key]} onCommit={value => {

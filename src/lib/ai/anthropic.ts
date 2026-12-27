@@ -20,7 +20,7 @@ function explain(error: unknown): unknown {
 }
 
 export function anthropic({ baseUrl, key, model, maxOutput }: Connection): Provider {
-  // The key is the user's own and stays in their browser, which is what this SDK option asks us to confirm.
+  // The key is the user's own and stays in this page's memory, which is what this SDK option asks us to confirm.
   const client = new Anthropic({ apiKey: key, baseURL: baseUrl, dangerouslyAllowBrowser: true, maxRetries: 1 });
   return {
     async listModels(signal) {
