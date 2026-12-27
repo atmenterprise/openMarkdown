@@ -15,6 +15,8 @@ export const storageKeys = {
   subscribed: 'openmarkdown_subscribed',
   /** 'open' while the Check/Assist/Test panel is shown on a wide screen. */
   agentPanel: 'openmarkdown_agent_panel',
+  /** 'workspace' or 'home': which one this browser tab shows after a reload. Only for readSession/writeSession. */
+  screen: 'openmarkdown_screen',
   agentPanelWidth: 'openmarkdown_agent_panel_width',
   /** The user's model provider and API key. Only for readPrivate/writePrivate: readStored would hand it on to localStorage. */
   modelConnection: 'openmarkdown_model_connection',
@@ -36,6 +38,15 @@ export function writeStored(key: string, value: string): boolean {
   } catch { return false; }
   try { sessionStorage.removeItem(key); } catch { /* Migration cleanup is optional. */ }
   return true;
+}
+
+/** State of this browser tab only: it survives a reload but not a new visit. */
+export function readSession(key: string): string | null {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+
+export function writeSession(key: string, value: string) {
+  try { sessionStorage.setItem(key, value); } catch { /* A reload then shows the start page again. */ }
 }
 
 /*

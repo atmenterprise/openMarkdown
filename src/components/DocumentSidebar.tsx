@@ -33,8 +33,6 @@ type Props = {
   /** One entry per open folder, in the order they were opened. */
   folders: (ComponentProps<typeof FolderBrowser> & { id: string })[];
   drafts: (DraftProjectProps & { id: string })[];
-  /** True while the home screen is showing. */
-  home: boolean;
   onHome: () => void;
   onSelect: (id: string) => void;
   onRename: (id: string) => void;
@@ -67,7 +65,7 @@ const bridgeBadge: Record<BridgeStatus, { label: string; dot: string } | null> =
  * collapse independently, so many folders still fit.
  */
 export default function DocumentSidebar({
-  tabs, activeId, linkedIds, importing, bridgeStatus, documentsOpen, onToggleDocuments, folders, drafts, home, onHome,
+  tabs, activeId, linkedIds, importing, bridgeStatus, documentsOpen, onToggleDocuments, folders, drafts, onHome,
   onSelect, onRename, onClose, onCreate, onOpenFiles, onOpenFolder, modelName, onConnectModel, onAgentBridge, onLegal, onSubscribe, onInstall, onCollapse,
 }: Props) {
   const badge = bridgeBadge[bridgeStatus];
@@ -101,7 +99,7 @@ export default function DocumentSidebar({
     </div>
 
     <div className="shrink-0 px-2 pb-2">
-      <Button variant="nav" size="nav" aria-current={home ? 'page' : undefined} className={cn(home && 'bg-hover text-ink')} onClick={onHome}><House aria-hidden="true"/>Home</Button>
+      <Button variant="nav" size="nav" onClick={onHome}><House aria-hidden="true"/>Home</Button>
     </div>
 
     <div className="min-h-0 flex-1 overflow-y-auto border-t border-border pt-1">

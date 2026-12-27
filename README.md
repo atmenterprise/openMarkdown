@@ -10,6 +10,7 @@
 
 ### For AI agent projects
 
+- **Start page**: Each visit opens with "What are you building?", with your recent documents one click away. **Home** in the sidebar brings it back.
 - **Templates**: Start a skill (`SKILL.md`, with optional `references/` and `scripts/`), a prompt with `{{variables}}`, agent instructions (`AGENTS.md`, `CLAUDE.md`), a subagent or a blank document. In Chrome and Edge the files are created straight in a folder you choose, and existing files are never overwritten.
 - **Drafts**: In any browser, keep a new skill as a draft and download it as a ZIP. Chrome and Edge can also save it to a folder later.
 - **Skill details**: Edit a skill's name, description and other frontmatter in a form. Comments and field order in the file are kept.

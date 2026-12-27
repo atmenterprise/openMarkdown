@@ -10,6 +10,7 @@ import AgentPanel from '../components/agent/AgentPanel';
 import AgentBridgeDialog from '../components/AgentBridgeDialog';
 import ConnectModelDialog from '../components/ConnectModelDialog';
 import DocumentSidebar from '../components/DocumentSidebar';
+import EmptyWorkspace from '../components/EmptyWorkspace';
 import FrontmatterCard from '../components/FrontmatterCard';
 import HomeScreen from '../components/HomeScreen';
 import LegalDialog from '../components/LegalDialog';
@@ -43,7 +44,7 @@ import { createFileLink, droppedFiles, findLinkedTab, findUnlinkedCopy, maxImpor
 import { findEntry, listFiles, pickFolder, skillsDirectory, treeFromFiles } from '../lib/folderTree';
 import { createFiles, fileNameProblem, zipFiles } from '../lib/projectFiles';
 import { checkDocument } from '../lib/skillChecks';
-import { readStored, storageKeys, writeStored } from '../lib/storage';
+import { readSession, readStored, storageKeys, writeSession, writeStored } from '../lib/storage';
 import type { LucideIcon } from 'lucide-react';
 import type { AgentTab } from '../components/agent/AgentPanel';
 import type { CompanionFile } from '../components/agent/TestTab';
@@ -88,6 +89,8 @@ const sidebarWidths = { min: 220, max: 480, default: 272 };
 const panelWidths = { min: 300, max: 640, default: 360 };
 /** Files worth sending with a skill besides Markdown and text. */
 const readableFile = /\.(md|markdown|txt|py|sh|js|mjs|ts|json|ya?ml|toml|csv)$/i;
+/** A new visit starts by asking what to build. A reload, a file opened from the desktop and a coding agent go straight to work. */
+const startsAtHome = () => readSession(storageKeys.screen) !== 'workspace' && !/^#mcp=/.test(window.location.hash) && !new URLSearchParams(window.location.search).has('open-file');
 const canWriteFolders = () => Boolean(window.showDirectoryPicker);
 const storedWidth = (key: string, { min, max, default: fallback }: typeof sidebarWidths) => {
   const saved = Number(readStored(key));
@@ -121,7 +124,7 @@ export default function Workspace() {
       && (t.path === undefined || typeof t.path === 'string') && (t.draftProject === undefined || typeof t.draftProject === 'string')) ? saved : [];
   });
   const [activeId, setActiveIdState] = useState(() => readStored(storageKeys.activeTab) || '');
-  const [home, setHome] = useState(false);
+  const [home, setHome] = useState(startsAtHome);
   /** Every way of opening a document leaves the home screen. */
   const setActiveId = useCallback((id: string) => { setActiveIdState(id); setHome(false); }, []);
   const [layout, setLayout] = useState<LayoutMode>(() => {
@@ -244,7 +247,8 @@ export default function Workspace() {
   };
 
   const notify = useCallback((message: string) => setNotice({ message }), []);
-  const showSidebar = useCallback(() => setSidebarOpen(true), []);
+  /** Called whenever a folder opens, so its files are in view. */
+  const showSidebar = useCallback(() => { setSidebarOpen(true); setHome(false); }, []);
   const { folders, addFolder, loadFolder, loadFolders, chooseFolder, updateFolder, refreshFolder, openFolderFile, createInFolder, forgetTab, closeFolder } = useFolders({
     tabsRef, linksRef, setTabs, setLinks, selectTab: setActiveId, notify, setBusy: setImporting, showSidebar,
   });
@@ -629,6 +633,10 @@ export default function Workspace() {
     }
   };
 
+  /** With nothing open at all, the start page says more than an empty workspace would. */
+  const showHome = home || (!tabs.length && !folders.length);
+  useEffect(() => { writeSession(storageKeys.screen, showHome ? 'home' : 'workspace'); }, [showHome]);
+
   // What the open document is, and what surrounds it, for the checks and the Assist and Test tabs.
   const source = useMemo(() => toLf(active?.content ?? ''), [active?.content]);
   const front = useMemo(() => readFrontmatter(source), [source]);
@@ -746,7 +754,7 @@ export default function Workspace() {
     };
   });
   const sidebarProps = {
-    tabs: tabs.filter(tab => !tab.draftProject), home: !active, modelName: model.connection?.model, activeId: active?.id, linkedIds, importing, bridgeStatus: bridge.status,
+    tabs: tabs.filter(tab => !tab.draftProject), modelName: model.connection?.model, activeId: active?.id, linkedIds, importing, bridgeStatus: bridge.status,
     documentsOpen, onToggleDocuments: () => setDocumentsOpen(open => !open),
     onRename: setRenaming, onClose: close,
   };
@@ -754,6 +762,9 @@ export default function Workspace() {
   const statusLabel = diskBadge ?? (saveFailed ? 'Not saved' : 'Saved in browser');
   const statusWarns = (saveFailed && !diskBadge) || diskBadge === 'Unsaved changes';
 
+  const themeItems = <DropdownMenuRadioGroup value={theme} onValueChange={value => setTheme(value as ThemeMode)}>
+    {themes.map(({ mode, label, icon: ThemeIcon }) => <DropdownMenuRadioItem key={mode} value={mode}><ThemeIcon aria-hidden="true"/>{label}</DropdownMenuRadioItem>)}
+  </DropdownMenuRadioGroup>;
   return <TooltipProvider delayDuration={400}>
     <div className="flex h-dvh overflow-hidden bg-bg text-ink"
       onDragEnter={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) { dragDepth.current++; setDragging(true); } }}
@@ -765,6 +776,9 @@ export default function Workspace() {
       <input ref={element => { element?.setAttribute('webkitdirectory', ''); folderInput.current = element; }} type="file" multiple hidden
         onChange={e => { const tree = treeFromFiles(Array.from(e.target.files ?? [])); if (tree) addFolder(tree); e.target.value = ''; }}/>
 
+      {showHome ? <HomeScreen recent={[...tabs].reverse().sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId))} importing={importing} modelName={model.connection?.model} themeItems={themeItems}
+        onCreate={template => startCreating(template)} onOpenFiles={() => void openFiles()} onOpenFolder={() => void openFolder()} onOpenGuide={openGuide} onSelect={setActiveId}
+        onOpenWorkspace={tabs.length || folders.length ? () => setHome(false) : undefined} onConnectModel={() => setConnecting(true)} onLegal={setLegalSection}/> : <>
       <aside className={cn('relative hidden shrink-0 border-r border-border bg-sidebar md:block', (!sidebarOpen || fullScreen) && 'md:hidden')} style={{ width: sidebarWidth }} aria-label="Sidebar">
         <DocumentSidebar {...sidebarProps} onSelect={setActiveId} onHome={() => setHome(true)} onCreate={template => startCreating(template)} onConnectModel={() => setConnecting(true)} drafts={draftSections(false)} onOpenFiles={() => void openFiles()}
           onOpenFolder={() => void openFolder()} folders={folderSections(false)} onInstall={install}
@@ -797,7 +811,7 @@ export default function Workspace() {
                 {activeLink ? <HardDrive className="size-4 shrink-0 text-muted" aria-hidden="true"/> : <FileText className="size-4 shrink-0 text-muted" aria-hidden="true"/>}
                 <span className="truncate">{documentLabel({ name: active.name, path: activePath })}</span>
               </button>
-              : <span className="px-2 text-sm text-muted">Home</span>}
+              : <span className="px-2 text-sm text-muted">No document open</span>}
             {active && kind !== 'document' && <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs text-muted @6xl:inline-flex"><KindIcon className="size-3.5" aria-hidden="true"/>{kindLabels[kind]}</span>}
             {active && <span className={cn('hidden shrink-0 items-center gap-1.5 text-xs @6xl:inline-flex', statusWarns ? 'text-warning' : 'text-muted')}>
               {statusWarns ? <CircleAlert className="size-3.5" aria-hidden="true"/> : <Check className="size-3.5" aria-hidden="true"/>}{statusLabel}
@@ -856,9 +870,7 @@ export default function Workspace() {
                 <DropdownMenuItem disabled={fontSize >= 24} onSelect={e => { e.preventDefault(); setFontSize(s => Math.min(24, s + 1)); }}><AArrowUp aria-hidden="true"/>Increase font size</DropdownMenuItem>
                 <DropdownMenuSeparator/>
                 <DropdownMenuLabel>Color theme</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={theme} onValueChange={value => setTheme(value as ThemeMode)}>
-                  {themes.map(({ mode, label, icon: ThemeIcon }) => <DropdownMenuRadioItem key={mode} value={mode}><ThemeIcon aria-hidden="true"/>{label}</DropdownMenuRadioItem>)}
-                </DropdownMenuRadioGroup>
+                {themeItems}
                 <DropdownMenuSeparator/>
                 <DropdownMenuItem disabled={!active} onSelect={() => void toggleFullScreen()}>
                   {fullScreen ? <Minimize2 aria-hidden="true"/> : <Maximize2 aria-hidden="true"/>}{fullScreen ? 'Exit full screen' : 'Full screen'}
@@ -903,8 +915,7 @@ export default function Workspace() {
               <article ref={preview} className="markdown-preview" style={{ fontSize }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{(front ? source.slice(front.bodyStart) : active.content).trim() ? front ? source.slice(front.bodyStart) : active.content : '*Your words will come to life here.*'}</ReactMarkdown></article>
             </div>
           </section>
-        </div> : <HomeScreen tabs={tabs} importing={importing} onCreate={template => startCreating(template)} onOpenFiles={() => void openFiles()} onOpenFolder={() => void openFolder()}
-          onOpenGuide={openGuide} onSelect={setActiveId}/>}
+        </div> : <EmptyWorkspace onStart={() => startCreating('skill')} onBrowse={() => setMobileNav(true)}/>}
 
         <footer className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-border px-3 text-[11px] text-muted">
           <span role="status" className="flex min-w-0 items-center gap-1.5">
@@ -928,6 +939,7 @@ export default function Workspace() {
         : <Dialog open onOpenChange={setPanelOpen}>
           <SheetContent side="right" className="w-[min(420px,94vw)]" aria-describedby={undefined}><SheetTitle className="sr-only">Agent tools</SheetTitle>{agentPanel}</SheetContent>
         </Dialog>)}
+      </>}
 
       {creating && <NewProjectDialog template={creating.template} destinations={destinations} initialDestination={creating.destination} onCreate={createProject} onClose={() => setCreating(null)}/>}
       {connecting && <ConnectModelDialog connection={model.connection} remembered={model.remembered} onConnect={model.connect} onDisconnect={model.disconnect} onClose={() => setConnecting(false)}/>}

@@ -38,7 +38,8 @@ src/
     SharedDocumentView.tsx  Read-only view for #share=… links.
     LocalFilesView.tsx      Desktop "Open with" setup guide (#open-local-files).
   components/       Reusable UI. One default-exported component per file.
-    HomeScreen.tsx          "What are you building?": templates, open folder, recent documents.
+    HomeScreen.tsx          Full-screen start page ("What are you building?"), shown on a new visit and when nothing is open.
+    EmptyWorkspace.tsx      Editor area while folders are open but no document is.
     NewProjectDialog.tsx    Name, options and destination for a template.
     ConnectModelDialog.tsx  Provider, API key and model.
     SkillDetails.tsx        Form over a skill's or subagent's frontmatter; the text stays the source of truth.
