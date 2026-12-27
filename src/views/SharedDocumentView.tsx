@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Eye, TriangleAlert } from 'lucide-react';
+import FrontmatterCard from '../components/FrontmatterCard';
 import SiteHeader from '../components/SiteHeader';
+import { readFrontmatter } from '../lib/frontmatter';
 import { readShareLink } from '../lib/shareLink';
 import type { SharedDocument } from '../lib/shareLink';
 
 export default function SharedDocumentView({ hash }: { hash: string }) {
   const [shared, setShared] = useState<SharedDocument | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const front = shared && readFrontmatter(shared.content);
   const editorUrl = window.location.pathname + window.location.search;
 
   useEffect(() => {
@@ -32,6 +35,7 @@ export default function SharedDocumentView({ hash }: { hash: string }) {
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true"/>
         This is a public website. Only forward this link if the document contains no confidential information.
       </p>}
+      {front && <FrontmatterCard frontmatter={front}/>}
       {shared ? <article className="markdown-preview text-[15px]" onClick={event => {
         const href = event.target instanceof Element ? event.target.closest('a')?.getAttribute('href') : null;
         if (!href?.startsWith('#')) return;
@@ -44,7 +48,7 @@ export default function SharedDocumentView({ hash }: { hash: string }) {
           target.scrollIntoView();
         }
       }}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{shared.content}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{front ? shared.content.slice(front.bodyStart) : shared.content}</ReactMarkdown>
       </article> : <p role="status" className="py-16 text-center text-sm text-muted">{invalid ? 'This share link is invalid or incomplete. Ask the sender for a new link.' : 'Opening shared document…'}</p>}
     </main>
   </div>;

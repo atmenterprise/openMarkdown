@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronsDownUp, File as PlainFile, FileText, Folder, FolderOpen, HardDrive, RefreshCw, X } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, File as PlainFile, FileText, Folder, FolderOpen, HardDrive, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
 import SidebarSection from './SidebarSection';
 import Button from './ui/Button';
 import { Tooltip } from './ui/Tooltip';
@@ -18,6 +18,8 @@ type Props = {
   onToggle: (path: string) => void;
   onCollapseAll: () => void;
   onOpenFile: (file: FolderFile) => void;
+  /** Present when files can be created in this folder. */
+  onCreate?: () => void;
   onRefresh?: () => void;
   onClose: () => void;
 };
@@ -27,8 +29,8 @@ const rowClass = 'flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left
 const folderIndent = (depth: number) => ({ paddingLeft: `${depth * 12 + 6}px` });
 const fileIndent = (depth: number) => ({ paddingLeft: `${depth * 12 + 26}px` });
 
-/** One open folder: a collapsible sidebar section holding its file tree. Only Markdown files can be opened. */
-export default function FolderBrowser({ tree, open, expanded, activePath, dirtyPaths, onToggleOpen, onToggle, onCollapseAll, onOpenFile, onRefresh, onClose }: Props) {
+/** One open folder: a collapsible sidebar section holding its file tree. Only Markdown and text files can be opened. */
+export default function FolderBrowser({ tree, open, expanded, activePath, dirtyPaths, onToggleOpen, onToggle, onCollapseAll, onOpenFile, onCreate, onRefresh, onClose }: Props) {
   const { root } = tree;
 
   function renderEntries(entries: FolderEntry[], depth: number) {
@@ -39,13 +41,14 @@ export default function FolderBrowser({ tree, open, expanded, activePath, dirtyP
 
   function renderFolder(entry: FolderDirectory, depth: number) {
     const isOpen = expanded.has(entry.path);
-    const FolderIcon = isOpen ? FolderOpen : Folder;
+    const skill = entry.children.some(child => child.kind === 'file' && /^skill\.md$/i.test(child.name));
+    const FolderIcon = skill ? Sparkles : isOpen ? FolderOpen : Folder;
     return <>
       <button type="button" aria-expanded={isOpen} title={entry.path} onClick={() => onToggle(entry.path)} style={folderIndent(depth)}
         className={cn(rowClass, 'cursor-pointer text-muted hover:bg-hover hover:text-ink')}>
         <ChevronRight className={cn('size-3.5 shrink-0 opacity-70 transition-transform', isOpen && 'rotate-90')} aria-hidden="true"/>
         <FolderIcon className="size-4 shrink-0 opacity-70" aria-hidden="true"/>
-        <span className="truncate">{entry.name}</span>
+        <span className="truncate">{entry.name}</span>{skill && <span className="sr-only"> (skill)</span>}
       </button>
       {isOpen && (entry.children.length
         ? renderEntries(entry.children, depth + 1)
@@ -54,8 +57,8 @@ export default function FolderBrowser({ tree, open, expanded, activePath, dirtyP
   }
 
   function renderFile(entry: FolderFile, depth: number) {
-    if (!entry.markdown) {
-      return <span title={`${entry.name} · only Markdown files can be opened`} aria-disabled="true" style={fileIndent(depth)}
+    if (!entry.openable) {
+      return <span title={`${entry.name} · only Markdown and text files can be opened`} aria-disabled="true" style={fileIndent(depth)}
         className={cn(rowClass, 'cursor-not-allowed text-muted opacity-45 select-none')}>
         <PlainFile className="size-4 shrink-0" aria-hidden="true"/>
         <span className="truncate">{entry.name}</span>
@@ -72,6 +75,9 @@ export default function FolderBrowser({ tree, open, expanded, activePath, dirtyP
   }
 
   const actions = <>
+    {onCreate && <Tooltip label="New skill or file">
+      <Button variant="subtle" size="icon-sm" aria-label={`New skill or file in ${root.name}`} onClick={onCreate}><Plus aria-hidden="true"/></Button>
+    </Tooltip>}
     {onRefresh && <Tooltip label="Reload folder">
       <Button variant="subtle" size="icon-sm" aria-label={`Reload folder ${root.name}`} onClick={onRefresh}><RefreshCw aria-hidden="true"/></Button>
     </Tooltip>}
@@ -83,8 +89,8 @@ export default function FolderBrowser({ tree, open, expanded, activePath, dirtyP
     </Tooltip>
   </>;
 
-  return <SidebarSection title={root.name} icon={open ? FolderOpen : Folder} count={tree.markdownCount}
-    countLabel={tree.markdownCount === 1 ? 'Markdown file' : 'Markdown files'} open={open} onToggle={onToggleOpen} actions={actions}>
+  return <SidebarSection title={root.name} icon={open ? FolderOpen : Folder} count={tree.openableCount}
+    countLabel={tree.openableCount === 1 ? 'document' : 'documents'} open={open} onToggle={onToggleOpen} actions={actions}>
     <nav aria-label={`Files in ${root.name}`}>
       {root.children.length ? renderEntries(root.children, 0) : <p className="px-2 py-1 text-xs text-muted">This folder is empty.</p>}
       {tree.truncated && <p className="px-2 py-1.5 text-[11px] text-muted">Showing the first files only. Open a smaller folder to see everything.</p>}
